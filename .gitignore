@@ -1,0 +1,7 @@
+.data/
+node_modules/
+dist/
+vendor/
+release/
+*.log
+e2e-shots/

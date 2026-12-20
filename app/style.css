@@ -1,0 +1,3201 @@
+/* Personal Edit Studio: тёмный интерфейс, шесть тем по референсам Кирилла.
+   У каждой темы: цвета, градиент главных кнопок (--grad) и «атмосфера» фона (--aura) —
+   мягкий свет как на картинке-референсе. Темы заданы на [data-theme], поэтому превью в меню
+   тем могут показывать любую тему у себя внутри. Один набор скруглений (10 и 14). */
+:root {
+  --r-s: 10px;
+  --r-l: 14px;
+  color-scheme: dark;
+  --ink-rgb: 255, 255, 255; /* «чернила» поверх фона: белые в тёмных темах, графит в светлой */
+  --err: #ff8a9d;
+  --shadow: rgba(0, 0, 0, 0.6);
+  /* Плёночное зерно для фона (статичное, без анимации) */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Тёмная: рабочая, строгий монохром — чёрный, графит и белый акцент. Без цветного света,
+   только едва заметная подсветка сверху, как студийная лампа */
+:root,
+[data-theme="dark"] {
+  --bg: #09090a;
+  --panel: #111113;
+  --field: #0c0c0e;
+  --raise: #1b1b1e;
+  --line: #28282c;
+  --text: #f3f3f4;
+  --muted: #8e8e95;
+  --accent: #f3f3f4;
+  --accent-hi: #ffffff;
+  --accent-lo: #5f5f66;
+  --accent-text: #ffffff;
+  --accent-rgb: 243, 243, 244;
+  --hi-rgb: 255, 255, 255;
+  --on: #09090a;
+  --ok: #7fdcb4;
+  --stage: #161618;
+  --wave: #2c2c30;
+  --grad: linear-gradient(135deg, #ffffff 0%, #d6d6da 100%);
+  --aura: radial-gradient(50% 34% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 72%);
+}
+
+/* Светлая: рабочая, белая бумага и графит — чистый монохром с чёрным акцентом */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eceef1;
+  --panel: #ffffff;
+  --field: #f5f6f8;
+  --raise: #e5e7eb;
+  --line: #d8dbe0;
+  --text: #121317;
+  --muted: #646a74;
+  --accent: #121317;
+  --accent-hi: #26282e;
+  --accent-lo: #9aa0aa;
+  --accent-text: #121317;
+  --accent-rgb: 18, 19, 23;
+  --hi-rgb: 60, 64, 74;
+  --on: #ffffff;
+  --ok: #16a36b;
+  --stage: #f9fafb;
+  --wave: #c9cdd4;
+  --ink-rgb: 18, 19, 23;
+  --err: #c4213b;
+  --glow-rgb: 255, 255, 255;
+  --shadow: rgba(20, 24, 32, 0.14);
+  --grad: linear-gradient(135deg, #3a3d45 0%, #121317 100%);
+  --aura: radial-gradient(55% 40% at 50% 0%, rgba(255, 255, 255, 0.9), transparent 72%);
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Сбой: чёрно-белый цифровой сбой, холодная сталь и ледяной голубой */
+[data-theme="glitch"] {
+  --bg: #07080b;
+  --panel: #0e1015;
+  --field: #0a0b0f;
+  --raise: #181b24;
+  --line: #262b37;
+  --text: #eef1f8;
+  --muted: #9298a9;
+  --accent: #b4c2ff;
+  --accent-hi: #e6ebff;
+  --accent-lo: #4c5a8a;
+  --accent-text: #c3ceff;
+  --accent-rgb: 180, 194, 255;
+  --hi-rgb: 230, 235, 255;
+  --on: #090c18;
+  --ok: #7fe0c0;
+  --stage: #161b2b;
+  --wave: #2e3446;
+  --grad: linear-gradient(135deg, #ffffff 0%, #c4cff5 50%, #7383b8 100%);
+  --aura:
+    repeating-linear-gradient(0deg, rgba(200, 212, 255, 0.022) 0 1px, transparent 1px 4px),
+    radial-gradient(42% 38% at 64% 22%, rgba(225, 233, 255, 0.17), transparent 72%),
+    radial-gradient(70% 20% at 20% 62%, rgba(160, 175, 220, 0.07), transparent 70%);
+}
+
+/* Кристалл: чистый белый свет в темноте, ледяной оттенок */
+[data-theme="crystal"] {
+  --bg: #050607;
+  --panel: #0c0e10;
+  --field: #08090b;
+  --raise: #16191c;
+  --line: #23282c;
+  --text: #f5f9fb;
+  --muted: #95a1a7;
+  --accent: #e4f8ff;
+  --accent-hi: #ffffff;
+  --accent-lo: #6fa6b3;
+  --accent-text: #d4f4ff;
+  --accent-rgb: 228, 248, 255;
+  --hi-rgb: 255, 255, 255;
+  --on: #061014;
+  --ok: #7fe8c8;
+  --stage: #121a1d;
+  --wave: #2b3337;
+  --grad: linear-gradient(135deg, #ffffff 0%, #e2f8ff 45%, #93cad6 100%);
+  --aura:
+    radial-gradient(30% 38% at 50% 36%, rgba(240, 252, 255, 0.16), transparent 72%),
+    radial-gradient(55% 22% at 50% 100%, rgba(140, 175, 185, 0.09), transparent 72%);
+}
+
+/* Аврора: бирюзовое северное сияние и красный отсвет снизу */
+[data-theme="aurora"] {
+  --bg: #040b0a;
+  --panel: #0a1513;
+  --field: #07100e;
+  --raise: #12201d;
+  --line: #1e312d;
+  --text: #eefaf6;
+  --muted: #90a9a2;
+  --accent: #3ee6be;
+  --accent-hi: #a8ffe7;
+  --accent-lo: #11796a;
+  --accent-text: #5ef0cc;
+  --accent-rgb: 62, 230, 190;
+  --hi-rgb: 168, 255, 231;
+  --on: #02140f;
+  --ok: #9be7ff;
+  --stage: #0b2622;
+  --wave: #27413b;
+  --grad: linear-gradient(135deg, #d4fff2 0%, #3ee6be 55%, #1798a0 100%);
+  --aura:
+    radial-gradient(22% 70% at 12% 30%, rgba(180, 220, 255, 0.15), transparent 72%),
+    radial-gradient(55% 45% at 62% 42%, rgba(40, 165, 135, 0.15), transparent 72%),
+    radial-gradient(60% 24% at 38% 102%, rgba(255, 95, 85, 0.17), transparent 72%);
+}
+
+/* Свечение: электрический синий в темноте и ржавый коричневый */
+[data-theme="biolum"] {
+  --bg: #07070c;
+  --panel: #0e0e17;
+  --field: #0a0a12;
+  --raise: #181927;
+  --line: #26283b;
+  --text: #eef1ff;
+  --muted: #9b9eb9;
+  --accent: #5590ff;
+  --accent-hi: #b0ccff;
+  --accent-lo: #1e3fa8;
+  --accent-text: #80aeff;
+  --accent-rgb: 85, 144, 255;
+  --hi-rgb: 176, 204, 255;
+  --on: #040a1e;
+  --ok: #6fe3b4;
+  --stage: #121a38;
+  --wave: #2c3052;
+  --grad: linear-gradient(135deg, #d2e1ff 0%, #6199ff 50%, #2a52d4 100%);
+  --aura:
+    radial-gradient(42% 38% at 40% 56%, rgba(85, 145, 255, 0.22), transparent 72%),
+    radial-gradient(38% 44% at 86% 14%, rgba(175, 95, 60, 0.18), transparent 72%),
+    radial-gradient(32% 36% at 8% 8%, rgba(135, 75, 50, 0.13), transparent 72%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ---------- Каркас: как в видеоредакторе ---------- */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  height: 60px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.logo {
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: 22px;
+  letter-spacing: 2px;
+}
+
+.logo span {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Выбор темы: кнопка в шапке и окошко с живыми превью тем */
+.themePick {
+  position: relative;
+}
+
+.themeBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.themeBtn:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.themeBtn i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--grad);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.45);
+}
+
+.themeShade {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.themeMenu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 61;
+  display: grid;
+  grid-template-columns: repeat(3, 150px);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: 0 18px 50px var(--shadow);
+  animation: themeIn 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes themeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Превью темы: сама тема у себя внутри (data-theme на карточке) */
+.themeCard {
+  position: relative;
+  height: 96px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--grain), var(--aura), radial-gradient(ellipse at 50% 0%, var(--stage), var(--bg) 75%);
+  color: var(--text);
+  transition: border-color 0.15s, transform 0.12s;
+}
+
+/* В маленьком превью свет темы ярче, чтобы её было видно с первого взгляда */
+.themeCard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--aura), var(--aura), var(--aura);
+  filter: saturate(1.25);
+}
+
+.themeCard:hover {
+  border-color: rgba(var(--accent-rgb), 0.7);
+}
+
+.themeCard:active {
+  transform: scale(0.98);
+}
+
+.themeCard.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset, 0 0 22px rgba(var(--accent-rgb), 0.25);
+}
+
+.themeCard b {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Полоска-градиент главных кнопок темы */
+.themeCard i {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--grad);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5);
+}
+
+.headRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 84px 372px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 208px;
+  grid-template-areas:
+    "rail tool stage"
+    "rail tl tl";
+}
+
+/* Левая полоса разделов */
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 8px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.railBtn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 11px 4px 9px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.railBtn:hover {
+  color: var(--text);
+  background: var(--raise);
+}
+
+.railBtn.on {
+  color: var(--on);
+  background: var(--grad);
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.35);
+}
+
+.railDot {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  border: 2px solid var(--panel);
+}
+
+/* Панель выбранного раздела */
+.tool {
+  grid-area: tool;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 18px 18px 24px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.block h2 .count {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 6px;
+}
+
+.block h2.sub {
+  margin-top: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+/* Середина: ролик крупно */
+.stage {
+  grid-area: stage;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 24px 10px;
+  background: var(--grain), var(--aura), radial-gradient(ellipse at 50% 0%, var(--stage) 0%, var(--bg) 70%);
+}
+
+.stageBox {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.chips span {
+  font-size: 12.5px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 11px;
+}
+
+/* ---------- Таймлайн ---------- */
+.timeline {
+  grid-area: tl;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 10px 20px 14px;
+  min-width: 0;
+}
+
+.tlEmpty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border: 1.5px dashed var(--line);
+  border-radius: var(--r-s);
+}
+
+.tl {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tlBar {
+  display: flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+
+.tlHint {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.tlBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.ruler {
+  position: relative;
+  height: 16px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ruler span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  padding-bottom: 2px;
+}
+
+.ruler span:first-child {
+  transform: none;
+}
+
+.lane {
+  position: relative;
+  border-radius: 8px;
+  background: var(--field);
+  overflow: hidden;
+}
+
+.clipsLane {
+  flex: 1.3;
+}
+
+.audioLane {
+  flex: 1;
+}
+
+.audioLane canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.blk {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+}
+
+.blk:hover {
+  border-color: var(--accent-hi);
+}
+
+.blk video,
+.blk img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) brightness(0.75);
+  pointer-events: none;
+}
+
+.blk span {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.blk.intro {
+  background: var(--bg) repeating-linear-gradient(135deg, transparent 0 8px, rgba(var(--hi-rgb), 0.12) 8px 10px);
+  border-color: var(--accent-lo);
+}
+
+.blk.intro span {
+  background: none;
+  color: var(--accent-text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dropMark {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed rgba(var(--ink-rgb), 0.55);
+  pointer-events: none;
+}
+
+.dropMark span {
+  position: absolute;
+  top: -15px;
+  left: 4px;
+  font-size: 10.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(var(--ink-rgb));
+  box-shadow: 0 0 10px rgba(var(--ink-rgb), 0.5);
+  pointer-events: none;
+}
+
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top: 8px solid rgb(var(--ink-rgb));
+  border-bottom: 0;
+}
+
+/* ---------- Кнопка «Экспорт» ---------- */
+.export {
+  position: relative;
+  overflow: hidden;
+  min-width: 150px;
+  padding: 11px 22px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15.5px;
+  color: var(--on);
+  background: var(--grad);
+  box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.4);
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+}
+
+.export:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow: 0 8px 26px rgba(var(--hi-rgb), 0.5);
+}
+
+.export:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.export:disabled {
+  background: var(--raise);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.export.busy {
+  background: var(--accent-lo);
+  color: var(--text);
+  cursor: progress;
+}
+
+.exFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--grad);
+  transition: width 0.3s;
+}
+
+.exText {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exText svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Окошко прогресса под кнопкой */
+.jobCard {
+  position: absolute;
+  top: 66px;
+  right: 20px;
+  z-index: 30;
+  width: 320px;
+  padding: 16px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  box-shadow: 0 18px 50px var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jobTitle {
+  font-weight: 650;
+  padding-right: 24px;
+}
+
+.jobClose {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+}
+
+.jobClose:hover {
+  color: var(--text);
+  background: var(--panel);
+}
+
+.jobBtn {
+  background: var(--accent);
+  color: var(--on);
+  border-radius: var(--r-s);
+  padding: 9px 16px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.jobBtn:hover {
+  background: var(--accent-hi);
+}
+
+/* ---------- Заголовки и ряды ---------- */
+h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+/* Строка настройки: название слева, выбор справа */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setting > .label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.setting .ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* ---------- Кнопки ---------- */
+.primary {
+  border: 0;
+  border-radius: var(--r-s);
+  padding: 13px 18px;
+  font-weight: 650;
+  font-size: 16px;
+  color: var(--on);
+  background: var(--accent);
+  transition: background 0.15s;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hi);
+}
+
+.primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.primary:disabled {
+  background: var(--raise);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.ghost {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 8px 14px;
+}
+
+.ghost:hover {
+  border-color: var(--accent-hi);
+}
+
+.link {
+  background: none;
+  border: 0;
+  color: var(--accent-text);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Выбор из нескольких: одна выбранная кнопка, без анимации */
+.seg {
+  display: grid;
+  grid-template-columns: repeat(var(--segCols, 3), minmax(0, 1fr));
+  width: 100%;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 3px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.seg button {
+  background: none;
+  border: 0;
+  padding: 7px 8px;
+  white-space: nowrap;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.seg button:hover:not(.on) {
+  color: var(--text);
+}
+
+.seg button.on {
+  background: var(--grad);
+  color: var(--on);
+}
+
+/* Обычная кнопка-таблетка (например, «Текст и шрифты») */
+.toggle {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 7px 12px;
+  color: var(--text);
+}
+
+.toggle:hover {
+  border-color: var(--accent-hi);
+}
+
+.toggle.on {
+  background: var(--grad);
+  border-color: var(--accent);
+  color: var(--on);
+}
+
+/* ---------- Поля ---------- */
+.text,
+.field select,
+.kbps input {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 9px 12px;
+  color: var(--text);
+}
+
+.text {
+  flex: 1;
+  min-width: 180px;
+}
+
+.text::placeholder {
+  color: var(--muted);
+}
+
+/* ---------- Загрузка файлов ---------- */
+.drop {
+  border: 1.5px dashed color-mix(in srgb, var(--line), var(--text) 18%);
+  border-radius: var(--r-s);
+  padding: 26px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.drop.compact {
+  padding: 12px;
+  color: var(--muted);
+}
+
+.drop:hover {
+  border-color: var(--accent-hi);
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+.wave {
+  width: 100%;
+  height: 92px;
+  cursor: pointer;
+  border-radius: 8px;
+  background: var(--field);
+}
+
+/* ---------- Дропы трека ---------- */
+.drops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dropCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 9px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.dropCard:hover {
+  border-color: var(--accent-hi);
+}
+
+.dropCard.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.dropPlay {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.dropPlay:hover,
+.dropPlay.playing {
+  background: var(--grad);
+  border-color: var(--accent);
+  color: var(--on);
+}
+
+.dropInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.dropTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dropBest {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--grad);
+  color: var(--on);
+}
+
+.dropPower {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.dropPower i {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.dropPower i:nth-child(1) {
+  height: 7px;
+}
+
+.dropPower i:nth-child(2) {
+  height: 12px;
+}
+
+.dropPower i:nth-child(3) {
+  height: 18px;
+}
+
+.dropPower i.lit {
+  background: var(--accent);
+}
+
+.dropTools {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar > div {
+  height: 100%;
+  background: var(--accent-hi);
+  transition: width 0.3s;
+}
+
+.bar.big {
+  height: 6px;
+}
+
+.upload {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ---------- Клипы ---------- */
+.clips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 8px;
+  min-height: 88px;
+}
+
+.clipNum {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.thumbBox {
+  width: 72px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.thumb {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+}
+
+.thumb video,
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+}
+
+.faceMark {
+  position: absolute;
+  border: 2px solid var(--accent-hi);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.clipInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clipBtns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clipBtns button {
+  width: 30px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.clipBtns button:hover {
+  color: var(--text);
+  border-color: var(--accent-hi);
+}
+
+/* ---------- Главный пресет ---------- */
+.presetCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  background: var(--field);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-l);
+  padding: 14px 16px;
+  transition: border-color 0.15s;
+}
+
+.presetCard:hover {
+  border-color: var(--accent-hi);
+}
+
+.presetCard.on {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.presetCard .pTitle {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.presetCard .pDesc {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.presetCard .pBadge {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on);
+}
+
+.presetCard.on .pBadge {
+  background: var(--ok);
+  color: #0c2a1c;
+}
+
+/* ---------- Группы настроек ---------- */
+.group {
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--field);
+}
+
+.group > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+
+.group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.group > summary::after {
+  content: "";
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s;
+}
+
+.group[open] > summary::after {
+  transform: rotate(-135deg);
+}
+
+.group > summary .count {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.switches {
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--field);
+  padding: 0 14px;
+}
+
+.switches .switch:first-child {
+  border-top: 0;
+}
+
+.group .groupBody {
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px 6px;
+}
+
+/* Переключатель: название и пояснение слева, выключатель справа */
+.switch {
+  border-top: 1px solid var(--line);
+}
+
+.swHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 11px 0;
+  text-align: left;
+}
+
+.swText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.swLabel {
+  font-weight: 500;
+}
+
+.swHint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.swTrack {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line), var(--text) 14%);
+  position: relative;
+  transition: background 0.15s;
+}
+
+.swKnob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.switch.on .swTrack {
+  background: var(--grad);
+}
+
+.switch.on .swKnob {
+  transform: translateX(18px);
+}
+
+.swBody {
+  padding: 2px 0 12px;
+}
+
+.sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border-radius: var(--r-s);
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.sliderLabel {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sliderHint {
+  font-size: 12.5px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.slider input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent-hi) var(--fill), var(--line) var(--fill));
+  outline: none;
+}
+
+.slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.3);
+  border: 2px solid var(--accent);
+  cursor: pointer;
+}
+
+/* ---------- Просмотр и рендер ---------- */
+.preview {
+  margin: 0;
+  background: #000;
+  border-radius: var(--r-l);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.placeholder b {
+  color: var(--text);
+  font-size: 22px;
+}
+
+.placeholder .primary {
+  margin-top: 8px;
+}
+
+.summary {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.done {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+}
+
+.done a {
+  color: var(--accent-text);
+}
+
+.error {
+  color: var(--err);
+  background: rgba(255, 90, 120, 0.1);
+  border: 1px solid rgba(255, 90, 120, 0.3);
+  border-radius: var(--r-s);
+  padding: 10px 12px;
+}
+
+.dropOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 14, 18, 0.85);
+  border: 3px dashed var(--accent-hi);
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* ---------- Окна («Рендер», «Текст и шрифты») ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(6, 6, 9, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modalBox {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modalBox.wide {
+  width: min(640px, 100%);
+}
+
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.secHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.secHead.static {
+  cursor: default;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.check {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.arrow {
+  color: var(--muted);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.field select,
+.kbps input {
+  width: 100%;
+  font: inherit;
+}
+
+.kbps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kbps input {
+  width: 140px;
+}
+
+.field input.text {
+  width: 100%;
+}
+
+.textPreview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.textPreview .stage {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  max-width: 100%;
+  background: #000;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  overflow: hidden;
+}
+
+.fontGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.fontCard {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 10px 8px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.fontCard .sample {
+  font-size: 15px;
+  white-space: nowrap;
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+}
+
+.fontCard .name {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fontCard:hover {
+  border-color: var(--accent-hi);
+}
+
+.fontCard.on {
+  border-color: var(--accent-hi);
+  box-shadow: 0 0 0 1px var(--accent-hi) inset;
+}
+
+/* ---------- Узкие экраны ---------- */
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: 76px 320px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .app {
+    height: auto;
+    min-height: 100%;
+  }
+
+  header {
+    padding: 0 12px;
+  }
+
+  .logo {
+    font-size: 17px;
+  }
+
+  .headRight .ghost {
+    display: none;
+  }
+
+  .workspace {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage {
+    order: 1;
+    padding: 12px;
+  }
+
+  .stageBox {
+    aspect-ratio: 1 / 1;
+    flex: none;
+  }
+
+  .timeline {
+    order: 2;
+    height: 200px;
+  }
+
+  .rail {
+    order: 3;
+    flex-direction: row;
+    padding: 8px;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .railBtn {
+    flex: 1;
+  }
+
+  .tool {
+    order: 4;
+    overflow: visible;
+    border-right: 0;
+  }
+
+  .jobCard {
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .slider {
+    grid-template-columns: 90px 1fr 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+
+/* ---------- Заставка при запуске ---------- */
+/* Плавная: свет разгорается, половинки знака сходятся, мягкий «вдох» и блик, потом всё растворяется.
+   Анимируются только opacity и transform — без лагов */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.spBg {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+
+.spGlow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--L) * 3.2);
+  height: calc(var(--L) * 3.2);
+  margin: calc(var(--L) * -1.6) 0 0 calc(var(--L) * -1.6);
+  border-radius: 50%;
+  /* свет за знаком: цвет темы, в светлой — белый (--glow-rgb) */
+  background: radial-gradient(circle, rgba(var(--glow-rgb, var(--accent-rgb)), 0.32) 0%, rgba(var(--glow-rgb, var(--accent-rgb)), 0.1) 38%, transparent 68%);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.spMark {
+  position: absolute;
+  width: var(--L);
+  height: var(--L);
+  transform-origin: var(--mx) var(--my);
+  will-change: transform, opacity;
+}
+
+.spPulse {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--mx) var(--my);
+}
+
+.spHalf {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.spSheen {
+  opacity: 0;
+}
+
+/* Пока окно не готово — просто фон, ничего не движется */
+.splash.arm .spGlow {
+  animation: spGlow 2.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash.arm .spHalf.top {
+  animation: spJoinT 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+}
+
+.splash.arm .spHalf.bot {
+  animation: spJoinB 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+}
+
+.splash.arm .spPulse {
+  animation: spBreath 0.75s cubic-bezier(0.45, 0, 0.55, 1) 1.3s both;
+}
+
+.splash.arm .spSheen {
+  animation: spSheen 0.95s cubic-bezier(0.45, 0, 0.3, 1) 1.4s both;
+}
+
+@keyframes spGlow {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  60% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+}
+
+@keyframes spJoinT {
+  from {
+    opacity: 0;
+    transform: translate(var(--ox), var(--oy));
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes spJoinB {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--ox) * -1), calc(var(--oy) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes spBreath {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes spSheen {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(1450px);
+    opacity: 1;
+  }
+}
+
+/* Уход: фон и свет растворяются, знак мягко подлетает к зрителю и тает */
+.splash.go .spBg {
+  animation: spFadeOut 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.splash.go .spGlow {
+  opacity: 0.8;
+  animation: spGlowOut 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.splash.go .spHalf {
+  opacity: 1;
+}
+
+.splash.go .spMark {
+  animation: spMarkOut 0.85s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes spFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes spGlowOut {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes spMarkOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+/* Студия проявляется, пока заставка растворяется */
+.app[data-splash="on"] {
+  opacity: 0;
+}
+
+.app[data-splash="out"] {
+  animation: spStudio 0.6s ease both;
+}
+
+@keyframes spStudio {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Первый экран въезжает не сразу, а когда заставка почти растаяла */
+.app[data-splash="out"] .wzStage[data-phase="in"] > * {
+  animation-delay: calc(0.45s + var(--i, 0) * 90ms);
+}
+
+.wizard.wait .wzTop,
+.wizard.wait .wzGlow {
+  opacity: 0;
+}
+
+.wzTop,
+.wzGlow {
+  transition: opacity 1.2s ease 0.3s;
+}
+
+.logo {
+  cursor: pointer;
+}
+
+/* Пока идёт заставка, окно не прокручивается */
+body:has(.splash) {
+  overflow: hidden;
+}
+
+/* ---------- Помощник (чат) ---------- */
+.tool.chatTool {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chatTop {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chatLog {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 92%;
+}
+
+.msg.user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.bubble {
+  padding: 9px 13px;
+  border-radius: 14px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  background: var(--raise);
+}
+
+.msg.user .bubble {
+  background: var(--grad);
+  color: var(--on);
+  border-bottom-right-radius: 4px;
+}
+
+.msg.ai .bubble {
+  border-bottom-left-radius: 4px;
+}
+
+.msg.err .bubble {
+  background: rgba(255, 90, 120, 0.12);
+  color: var(--err);
+}
+
+.applied {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--ok);
+  padding-left: 4px;
+}
+
+.applied .link {
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.ideas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.idea {
+  text-align: left;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: var(--text);
+}
+
+.idea:hover:not(:disabled) {
+  border-color: var(--accent-hi);
+}
+
+.idea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aiCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--field);
+}
+
+.thinking {
+  display: flex;
+  gap: 5px;
+  padding: 13px 14px;
+}
+
+.thinking i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: aiDot 1s ease-in-out infinite;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.thinking i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes aiDot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.chatInput {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 0 18px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.chatInput textarea {
+  flex: 1;
+  resize: none;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 9px 12px;
+  color: var(--text);
+  font: inherit;
+}
+
+.chatInput textarea::placeholder {
+  color: var(--muted);
+}
+
+.chatInput .primary {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+  border-radius: 50%;
+}
+
+@media (max-width: 900px) {
+  .chatLog {
+    max-height: 55vh;
+  }
+}
+
+/* ---------- Первый экран: какой эдит делаем ---------- */
+.wizard {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow: auto;
+  transition: opacity 0.6s cubic-bezier(0.22, 0.8, 0.2, 1), transform 0.6s cubic-bezier(0.22, 0.8, 0.2, 1),
+    filter 0.6s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.wizard.closing {
+  opacity: 0;
+  transform: scale(1.025);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* Едва заметное свечение акцентом сверху: глубина, а не украшение */
+.wzGlow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--grain), var(--aura);
+}
+
+.wzTop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 28px 0;
+}
+
+.wzSteps {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  max-width: 420px;
+}
+
+.wzStep {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  opacity: 0.55;
+  transition: opacity 0.4s, color 0.4s;
+}
+
+.wzStep i {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line);
+  position: relative;
+  overflow: hidden;
+}
+
+.wzStep i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.wzStep.on,
+.wzStep.past {
+  opacity: 1;
+}
+
+.wzStep.on {
+  color: var(--text);
+}
+
+.wzStep.on i::after,
+.wzStep.past i::after {
+  transform: scaleX(1);
+}
+
+.wzSkip {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+.wzSkip:hover {
+  color: var(--text);
+}
+
+.wzStage {
+  position: relative;
+  width: min(640px, 100%);
+  margin: auto;
+  padding: 36px 24px 56px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Появление: каждый блок чуть позже предыдущего, из лёгкой размытости */
+.wzStage[data-phase="in"] > * {
+  animation: wzRise 0.8s cubic-bezier(0.22, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.wzStage[data-phase="out"] {
+  animation: wzOut 0.26s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+
+@keyframes wzRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(6px);
+  }
+}
+
+@keyframes wzOut {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+    filter: blur(4px);
+  }
+}
+
+.wzKicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  margin-bottom: 14px;
+}
+
+.wzTitle {
+  margin: 0 0 28px;
+  font-size: clamp(30px, 5.4vw, 46px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.wzInput {
+  width: 100%;
+  font-size: 20px;
+  padding: 16px 18px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.wzInput::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.wzInput:focus {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.12);
+}
+
+.wzCards {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.wzCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  text-align: left;
+  padding: 18px 20px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  cursor: pointer;
+  transition: border-color 0.25s, transform 0.25s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.25s, background 0.25s;
+}
+
+.wzCard:hover,
+.wzCard.hit {
+  border-color: rgba(var(--accent-rgb), 0.65);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.07), var(--panel));
+  transform: translateY(-2px);
+}
+
+.wzCard.dim {
+  opacity: 0.4;
+}
+
+.wzCardMain {
+  display: grid;
+  gap: 6px;
+}
+
+.wzCardName {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.wzCardDesc {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.wzTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wzTags em {
+  font-style: normal;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--accent-text);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.wzArrow,
+.wzGo svg,
+.wzDrop svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wzArrow {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.2, 1), color 0.25s;
+}
+
+.wzCard:hover .wzArrow,
+.wzCard.hit .wzArrow {
+  color: var(--accent-text);
+  transform: translateX(4px);
+}
+
+.wzFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.wzNote {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.wzLink {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-size: 14px;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.wzLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Шаг «материалы» */
+.wzDrop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  text-align: left;
+  padding: 22px 22px;
+  color: var(--text);
+  background: transparent;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--r-l);
+  cursor: pointer;
+  transition: border-color 0.25s, background 0.25s;
+}
+
+.wzDrop:hover {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  background: rgba(var(--accent-rgb), 0.05);
+}
+
+.wzDrop svg {
+  width: 30px;
+  height: 30px;
+  color: var(--accent-text);
+}
+
+.wzDrop b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.wzDrop small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.wzList {
+  display: grid;
+  margin-top: 8px;
+}
+
+.wzRow {
+  display: flex;
+  gap: 14px;
+  padding: 16px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wzRow:last-child {
+  border-bottom: none;
+}
+
+.wzMark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+}
+
+.wzDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  opacity: 0.6;
+}
+
+.wzSpin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--accent-rgb), 0.25);
+  border-top-color: var(--accent);
+  animation: wzSpin 0.8s linear infinite;
+}
+
+@keyframes wzSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wzTick {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wzTick path {
+  stroke-dasharray: 22;
+  animation: wzDraw 0.5s cubic-bezier(0.22, 0.8, 0.2, 1) both;
+}
+
+@keyframes wzDraw {
+  from {
+    stroke-dashoffset: 22;
+  }
+}
+
+.wzRowBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.wzRowTitle {
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wzRow.todo .wzRowTitle {
+  color: var(--muted);
+}
+
+.wzRowHint {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.wzFields {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wzFields input {
+  width: 100%;
+  font-size: 15px;
+  padding: 11px 13px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.wzFields input:focus {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.wzBar {
+  margin-top: 12px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.wzBar i {
+  display: block;
+  height: 100%;
+  background: var(--grad);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.wzActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.wzBack {
+  background: none;
+  border: none;
+  padding: 10px 4px;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.wzBack:hover {
+  color: var(--text);
+}
+
+.wzGo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--on);
+  background: var(--accent);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 8px 28px rgba(var(--accent-rgb), 0.28);
+  transition: transform 0.25s cubic-bezier(0.22, 0.8, 0.2, 1), box-shadow 0.25s, opacity 0.25s;
+}
+
+.wzGo svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.wzGo:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 34px rgba(var(--accent-rgb), 0.38);
+}
+
+.wzGo:hover:not(:disabled) svg {
+  transform: translateX(4px);
+}
+
+.wzGo:disabled {
+  opacity: 0.35;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .wzTop {
+    padding: 16px 16px 0;
+  }
+
+  .wzStage {
+    padding: 28px 16px 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wzStage[data-phase="in"] > *,
+  .wzStage[data-phase="out"],
+  .wzTick path {
+    animation: none;
+  }
+  .wizard,
+  .wizard.closing {
+    transition: none;
+    transform: none;
+    filter: none;
+  }
+}
+
+.wzCover {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.wzCover img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+}
+
+/* ---------- Эффекты: группы плиток ---------- */
+/* Группа = когда срабатывает; плитка = включить/выключить; ползунки включённых — под группой */
+.fxGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fxGroup + .fxGroup {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.fxHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+.fxTitle {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.fxHint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.fxGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 8px;
+}
+
+.fxTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 58px;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--field);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-s);
+  color: var(--text);
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.1s;
+}
+
+.fxTile:hover {
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+.fxTile:active {
+  transform: scale(0.98);
+}
+
+.fxTile:focus-visible,
+.waveCard:focus-visible,
+.plateCover:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fxTile.on {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+/* Точка-индикатор в углу: горит у включённых */
+.fxTile::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.fxTile.on::after {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.8);
+}
+
+.fxName {
+  font-weight: 600;
+  font-size: 14px;
+  padding-right: 14px;
+}
+
+.fxSub {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.fxTune {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+}
+
+.fxTuneName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+/* ---------- Плеер ---------- */
+.plateInfo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.plateCover {
+  flex-shrink: 0;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  border: 1.5px dashed var(--line);
+  background: var(--field);
+  color: var(--muted);
+  font-size: 26px;
+  display: grid;
+  place-items: center;
+}
+
+.plateCover:hover {
+  border-color: var(--accent);
+}
+
+.plateCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.plateFields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plateFields input {
+  width: 100%;
+  padding: 9px 11px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  color: var(--text);
+}
+
+.plateFields input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.plateFields input:first-child {
+  font-weight: 700;
+}
+
+.waveGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.waveCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px 10px;
+  background: var(--field);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-s);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.waveCard:hover {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--text);
+}
+
+.waveCard.on {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-text);
+}
+
+/* «Титры»: размер текста и свой текст песни (вкладка «Стиль») */
+.lyricsBox { display: grid; gap: 8px; margin: 14px 0 18px; }
+.lyricsText, .wzFields textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 96px;
+  font: inherit; font-size: 13px; line-height: 1.45; color: var(--text);
+  background: rgba(var(--ink-rgb), 0.05); border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-radius: 10px; padding: 10px 12px;
+}
+.lyricsText:focus, .wzFields textarea:focus { outline: none; border-color: var(--accent); }
+.lyricsBox .small { font-size: 12px; }
+
+/* «Титры»: список слов для правки руками */
+.lyrEdit { display: grid; gap: 6px; margin-bottom: 6px; }
+.lyrHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lyrReset {
+  font: inherit; font-size: 12px; color: var(--muted); background: none; cursor: pointer;
+  border: 1px solid rgba(var(--ink-rgb), 0.14); border-radius: 8px; padding: 3px 8px;
+}
+.lyrReset:hover { color: var(--text); border-color: var(--accent); }
+.lyrLines {
+  display: grid; gap: 2px; max-height: 340px; overflow-y: auto; padding: 4px;
+  background: rgba(var(--ink-rgb), 0.04); border: 1px solid rgba(var(--ink-rgb), 0.1); border-radius: 10px;
+}
+.lyrLine { padding: 4px 6px; border-radius: 8px; transition: background 0.2s; border: 1px solid transparent; }
+.lyrRow { display: flex; align-items: baseline; gap: 8px; }
+.lyrLine.on { background: rgba(var(--accent-rgb), 0.1); }
+.lyrLine.flash { animation: lyrFlash 1.2s ease-out; }
+@keyframes lyrFlash { from { background: rgba(var(--accent-rgb), 0.35); } }
+.lyrTime {
+  flex: none; font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted);
+  background: none; border: none; padding: 0; cursor: pointer; width: 42px; text-align: left;
+}
+.lyrTime:hover { color: var(--accent-text); }
+.lyrWords { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 3px; }
+.lyrWord {
+  font: inherit; font-size: 13px; color: var(--text); cursor: text;
+  background: rgba(var(--ink-rgb), 0.06); border: 1px solid transparent; border-radius: 6px; padding: 2px 6px;
+}
+.lyrWord:hover { border-color: rgba(var(--accent-rgb), 0.6); }
+.lyrWord.fixed { color: var(--accent-text); background: rgba(var(--accent-rgb), 0.14); }
+.lyrWord.gone { color: var(--muted); text-decoration: line-through; opacity: 0.6; }
+.lyrInput {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--bg, transparent);
+  border: 1px solid var(--accent); border-radius: 6px; padding: 2px 6px; outline: none; min-width: 3ch;
+}
+
+/* «Титры»: выбор шрифта */
+.lyrFonts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 300px; overflow: auto; padding: 1px; }
+.lyrFonts .fontCard { padding: 9px 6px; cursor: pointer; }
+.lyrFonts .fontCard .sample { font-size: 16px; overflow: hidden; max-width: 100%; }
+
+/* «Титры»: ножницы на таймлайне (зажат ⌥ Option или ⌘) */
+.tlBody.scissors { cursor: crosshair; }
+.tlBody.scissors .blk { cursor: crosshair; }
+.cutMark {
+  position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; pointer-events: none; z-index: 6;
+  background: var(--accent-hi, var(--accent));
+}
+.cutMark.glue { background: none; border-left: 2px dashed var(--accent-hi, var(--accent)); }
+.cutMark span {
+  position: absolute; top: 2px; left: 6px; white-space: nowrap; font-size: 11px; font-weight: 600;
+  padding: 2px 7px; border-radius: 6px; background: var(--accent-hi, var(--accent)); color: var(--on, #fff);
+}
+
+/* ---------- Отрывок трека: рамка на волне ---------- */
+.piece { display: grid; gap: 10px; margin: 6px 0 14px; }
+.pieceWave {
+  position: relative; height: 96px; border-radius: 10px; background: var(--field);
+  cursor: pointer; touch-action: none; user-select: none; overflow: hidden;
+}
+.pieceWave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pieceBox {
+  position: absolute; top: 0; bottom: 0; cursor: grab; box-sizing: border-box;
+  border: 2px solid var(--accent); border-radius: 8px; background: rgba(var(--accent-rgb), 0.12);
+}
+.pieceBox.drag { cursor: grabbing; background: rgba(var(--accent-rgb), 0.2); }
+.pieceEdge {
+  position: absolute; top: 0; bottom: 0; width: 14px; cursor: ew-resize;
+}
+.pieceEdge.l { left: -8px; }
+.pieceEdge.r { right: -8px; }
+.pieceEdge::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 6px; height: 30px; margin: -15px 0 0 -3px;
+  border-radius: 3px; background: var(--accent); box-shadow: 0 0 0 2px var(--field);
+}
+.pieceInfo { display: flex; align-items: center; gap: 10px; }
+.piecePlay {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+  background: var(--accent); color: var(--on); font-size: 13px;
+}
+.piecePlay.on { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.3); }
+.pieceTime { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.pieceTime b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.pieceLen {
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px;
+  background: var(--field); border: 1px solid var(--line);
+}
+.pieceLen:focus-within { border-color: var(--accent); }
+.pieceLen input {
+  width: 44px; border: none; background: none; color: var(--text); font: inherit; font-size: 15px;
+  font-weight: 600; text-align: right; outline: none; font-variant-numeric: tabular-nums;
+}
+.pieceLens { display: flex; flex-wrap: wrap; gap: 6px; }
+.pieceLens button {
+  font: inherit; font-size: 13px; color: var(--text); cursor: pointer; padding: 6px 12px;
+  border-radius: 999px; background: var(--field); border: 1px solid var(--line);
+}
+.pieceLens button:hover { border-color: var(--accent); }
+.pieceLens button.on { background: var(--accent); border-color: var(--accent); color: var(--on); }
+.pieceLink {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+  font: inherit; font-size: 13px; color: var(--text); cursor: pointer; padding: 9px 12px;
+  border-radius: 10px; background: var(--field); border: 1px solid var(--line); font-variant-numeric: tabular-nums;
+}
+.pieceLink:hover { border-color: var(--accent); }
+
+/* «Титры»: строки на таймлайне можно тянуть, края — растягивать, точки — слова */
+.lyrBlk { cursor: grab; }
+.lyrBlk.drag { cursor: grabbing; border-color: var(--accent-hi); z-index: 3; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+.lyrEdge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.lyrEdge.l { left: 0; }
+.lyrEdge.r { right: 0; }
+.lyrEdge::after {
+  content: ""; position: absolute; top: 25%; bottom: 25%; width: 3px; border-radius: 2px;
+  background: var(--accent-hi); opacity: 0; transition: opacity 0.15s;
+}
+.lyrEdge.l::after { left: 2px; }
+.lyrEdge.r::after { right: 2px; }
+.lyrBlk:hover .lyrEdge::after, .lyrBlk.drag .lyrEdge::after { opacity: 0.8; }
+.lyrTick {
+  position: absolute; bottom: 3px; width: 7px; height: 11px; margin-left: -3px; z-index: 2;
+  border-radius: 3px; background: var(--accent-hi); opacity: 0.55; cursor: ew-resize;
+}
+.lyrTick:hover, .lyrTick.on { opacity: 1; transform: scaleY(1.2); }
+.lyrDragTip { position: absolute; top: 0; width: 0; pointer-events: none; z-index: 7; }
+.lyrDragTip span {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+  background: var(--accent-hi); color: var(--on);
+}
+.tlBody.scissors .lyrBlk, .tlBody.scissors .lyrEdge, .tlBody.scissors .lyrTick { cursor: crosshair; }
+
+/* «Титры»: выбор анимации слов */
+.lyrAnims { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lyrAnim {
+  display: grid; gap: 2px; text-align: left; cursor: pointer; padding: 8px 10px;
+  border-radius: var(--r-s, 8px); background: var(--field); border: 1px solid var(--line); color: var(--text); font: inherit;
+}
+.lyrAnim b { font-size: 13px; font-weight: 600; }
+.lyrAnim span { font-size: 11.5px; color: var(--muted); }
+.lyrAnim:hover { border-color: var(--accent-hi); }
+.lyrAnim.on { border-color: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent-hi) inset; }
+/* «Титры» → «Психея»: картинки фона, которые студия нашла сама */
+.autoPics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.autoPic { position: relative; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: var(--field); border: 1px solid var(--line); }
+.autoPic.own { border-color: var(--accent-hi); }
+.autoPic.wait { display: grid; place-items: center; }
+.autoPic img, .autoPic video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.autoSwap { position: absolute; inset: 0; border: none; background: transparent; cursor: pointer; }
+.autoSwap:hover { background: rgba(0, 0, 0, 0.35); }
+.autoSwap:hover::after { content: "↻"; color: #fff; font-size: 20px; position: absolute; inset: 0; display: grid; place-items: center; }
+.autoX {
+  position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 13px; line-height: 18px; padding: 0; opacity: 0; transition: opacity 0.15s;
+}
+.autoPic:hover .autoX { opacity: 1; }
+.autoBar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* строка с наездом снизу (Shift + клик) */
+.lyrBlk.slideOn { border-color: var(--accent-hi); }
+.slideMark { font-style: normal; font-weight: 800; margin-right: 4px; color: var(--accent-hi); }
+
+/* ---------- Ключевое слово: панель у ролика (тройной клик по слову) ---------- */
+.stage { position: relative; }
+.lyrWord.kw { color: var(--accent-text); font-weight: 800; border-color: rgba(var(--accent-rgb), 0.5); }
+.kwPanel {
+  position: absolute; top: 14px; right: 14px; z-index: 20; width: 300px; max-height: calc(100% - 28px); overflow-y: auto;
+  display: grid; gap: 9px; padding: 12px 12px 14px; border-radius: 14px;
+  background: var(--raise, var(--field)); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  font-size: 13px; color: var(--text);
+}
+.kwHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kwHead b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kwX { border: none; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.kwX:hover { color: var(--text); }
+.kwRow { display: flex; align-items: center; gap: 8px; }
+.kwRow input[type="range"] { flex: 1; accent-color: var(--accent); }
+.kwLbl { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.kwRow .kwLbl { width: 54px; flex: none; }
+.kwVal { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.kwColors { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
+.kwSw { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(var(--ink-rgb), 0.25); cursor: pointer; padding: 0; }
+.kwSw.on { box-shadow: 0 0 0 2px var(--field), 0 0 0 4px var(--accent-hi); }
+.kwPick { position: relative; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.kwPick input { position: absolute; inset: -6px; opacity: 0; cursor: pointer; }
+.kwNote { font-size: 11px; color: var(--muted); margin-top: -4px; }
+.kwTex { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.kwTile {
+  display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; cursor: pointer; border-radius: 9px;
+  background: #ffffff; border: 1px solid var(--line); color: #111; font: inherit;
+}
+.kwTile.on { border-color: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent-hi) inset; }
+.kwSample { font: 900 22px/1.1 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.kwName { font-size: 10.5px; color: #555; }
+.kwAnims { display: flex; flex-wrap: wrap; gap: 5px; }
+.kwChip {
+  font: inherit; font-size: 12px; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+  background: var(--field); border: 1px solid var(--line); color: var(--text);
+}
+.kwChip.on { background: var(--accent); border-color: var(--accent); color: var(--on); }
+.kwRemove {
+  margin-top: 2px; font: inherit; font-size: 12px; padding: 7px; border-radius: 9px; cursor: pointer;
+  background: none; border: 1px solid var(--line); color: var(--muted);
+}
+.kwRemove:hover { color: var(--text); border-color: var(--accent-hi); }
+.preview [data-k] { cursor: pointer; user-select: none; }
+.kwFonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; max-height: 168px; overflow-y: auto; padding: 1px; }
+.kwFont {
+  display: grid; gap: 1px; justify-items: center; padding: 6px 3px 4px; cursor: pointer; border-radius: 9px;
+  background: #ffffff; border: 1px solid var(--line); color: #111; font: inherit; min-width: 0;
+}
+.kwFont span { font-size: 15px; line-height: 1.2; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kwFont i { font-style: normal; font-size: 9.5px; color: #666; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kwFont.on { border-color: var(--accent-hi); box-shadow: 0 0 0 1px var(--accent-hi) inset; }
+.kwHint { opacity: 0.7; font-size: 11px; }
+
+/* «Оценка трека»: тексты карточки (вкладка «Стиль») */
+.lyricsBox .hint { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.rateRow { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.rateRow input, .rateRow textarea {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; color: var(--text);
+  background: rgba(var(--ink-rgb), 0.05); border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-radius: 9px; padding: 7px 10px; resize: vertical;
+}
+.rateRow input:focus, .rateRow textarea:focus { outline: none; border-color: var(--accent); }
+.rateBtns { display: flex; gap: 14px; flex-wrap: wrap; }
+
+/* «Подобрать танцы с TikTok» во вкладке «Клипы» */
+.dancesBtn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.dancesBtn .ghost {
+  align-self: flex-start;
+}
+.dancesBtn .ghost:disabled,
+.wzLink:disabled {
+  opacity: 0.55;
+  cursor: progress;
+  text-decoration: none;
+}
+
+/* «Сколько танцев» в мастере */
+.wzCount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.wzCount span {
+  font-size: 13px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.wzCount button {
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.wzCount button:hover:not(:disabled) {
+  border-color: var(--accent-hi);
+}
+.wzCount button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on);
+}
+.wzCount button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}

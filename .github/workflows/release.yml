@@ -1,0 +1,198 @@
+# Выпуск новой версии «Титров»: GitHub сам собирает установщик для Windows (и Мака),
+# проверяет его целиком (песня → слова → ролик) и выкладывает в Releases.
+# Приложения у друзей видят новую версию и обновляются сами.
+#
+# Как выпустить: поднять "version" в package.json, закоммитить, поставить тег v<версия>
+# и отправить его на GitHub (git push origin v1.0.1). Остальное — здесь.
+name: Выпуск
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WHISPER_CPP: v1.9.6
+
+jobs:
+  # Копия моделей распознавания в Releases этого репозитория (один раз): приложение качает
+  # их отсюда, а если не вышло — с исходных сайтов.
+  models:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Модели (выпуск models-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view models-v1 >/dev/null 2>&1; then echo "уже есть"; exit 0; fi
+          mkdir -p m && cd m
+          curl -fsSL --retry 5 -o ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+          curl -fsSL --retry 5 -o UVR-MDX-NET-Voc_FT.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx
+          curl -fsSL --retry 5 -o isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx
+          cat > sums <<'SUMS'
+          394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2  ggml-large-v3-turbo-q5_0.bin
+          534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111  UVR-MDX-NET-Voc_FT.onnx
+          60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a  isnet-general-use.onnx
+          SUMS
+          sed -i 's/^ *//' sums && sha256sum -c sums
+          gh release create models-v1 *.bin *.onnx --title "Модели для распознавания" \
+            --notes "Служебный выпуск: модели, которые приложение скачивает при первом запуске. Не удалять." --latest=false
+
+  windows:
+    needs: models
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Версия в package.json совпадает с тегом
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: test "v$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME}"
+
+      - name: Распознаватель (whisper.cpp ${{ env.WHISPER_CPP }})
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch $env:WHISPER_CPP https://github.com/ggml-org/whisper.cpp $env:RUNNER_TEMP\wcpp
+          $b = "$env:RUNNER_TEMP\wcpp\build"
+          # все варианты под разные процессоры — при запуске берётся самый быстрый для этого компьютера
+          cmake -S $env:RUNNER_TEMP\wcpp -B $b -A x64 -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON `
+            -DBUILD_SHARED_LIBS=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build $b --config Release -j 4
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force vendor\whisper | Out-Null
+          Copy-Item "$b\bin\Release\whisper-cli.exe" vendor\whisper\
+          Copy-Item "$b\bin\Release\*.dll" vendor\whisper\
+          Get-ChildItem vendor\whisper
+
+      - name: Библиотеки Visual C++ (чтобы работало без «Redistributable»)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vendor\vcredist | Out-Null
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          $omp = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP" -Directory | Sort-Object FullName | Select-Object -Last 1
+          Copy-Item "$($crt.FullName)\*.dll" vendor\vcredist\
+          if ($omp) { Copy-Item "$($omp.FullName)\*.dll" vendor\vcredist\ }
+          Copy-Item vendor\vcredist\*.dll vendor\whisper\
+          Get-ChildItem vendor\vcredist
+          vendor\whisper\whisper-cli.exe --help | Select-Object -First 3
+
+      - name: Браузер для рендера
+        run: node scripts/fetch-chrome.mjs
+
+      - name: Сборка
+        run: |
+          npm run build
+          npx electron-builder --win --publish never
+
+      - name: Проверка установщика на месте
+        shell: bash
+        run: |
+          ls -la release
+          U=release/win-unpacked/resources/app.asar.unpacked/node_modules
+          for f in $U/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll \
+                   $U/@remotion/compositor-win32-x64-msvc/ffmpeg.exe \
+                   release/win-unpacked/resources/bin/whisper/whisper-cli.exe \
+                   release/win-unpacked/vcruntime140.dll; do
+            test -f "$f" || { echo "НЕТ: $f"; exit 1; }
+          done
+          find release/win-unpacked/resources/chrome -name 'chrome-headless-shell.exe' | grep -q . || { echo "НЕТ браузера"; exit 1; }
+
+      - name: Проверка целиком (песня → слова → ролик)
+        shell: bash
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/shots
+        run: |
+          npm i --prefix "$RUNNER_TEMP/pw" playwright-core@1.63.0
+          export PW_MODULE="$RUNNER_TEMP/pw/node_modules/playwright-core"
+          node test/e2e.cjs release/win-unpacked/TitryStudio.exe
+
+      - name: Журнал приложения
+        if: always()
+        shell: bash
+        run: cat "$APPDATA/Titry Studio/app.log" 2>/dev/null | grep -v -i "memory" | tail -80 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-windows
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          if-no-files-found: error
+
+  mac:
+    needs: models
+    runs-on: macos-14
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Распознаватель (whisper.cpp, Metal)
+        run: |
+          git clone --depth 1 --branch $WHISPER_CPP https://github.com/ggml-org/whisper.cpp $RUNNER_TEMP/wcpp
+          cmake -S $RUNNER_TEMP/wcpp -B $RUNNER_TEMP/wcpp/build -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON \
+            -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF
+          cmake --build $RUNNER_TEMP/wcpp/build --config Release -j 3 --target whisper-cli
+          mkdir -p vendor/whisper && cp $RUNNER_TEMP/wcpp/build/bin/whisper-cli vendor/whisper/
+          vendor/whisper/whisper-cli --help | head -3
+      - run: node scripts/fetch-chrome.mjs
+      - name: Сборка
+        run: |
+          npm run build
+          npx electron-builder --mac --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.blockmap
+            release/latest-mac.yml
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, mac]
+    if: always() && needs.windows.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Выложить выпуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf out/e2e-*
+          ls -laR out
+          NOTES=$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)
+          [ -n "$NOTES" ] || NOTES="Новая версия «Титров»."
+          gh release create "$GITHUB_REF_NAME" out/*/* --title "Титры ${GITHUB_REF_NAME#v}" --notes "$NOTES" --latest
