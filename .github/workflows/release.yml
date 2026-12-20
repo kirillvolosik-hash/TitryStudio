@@ -2,29 +2,52 @@
 # проверяет его целиком (песня → слова → ролик) и выкладывает в Releases.
 # Приложения у друзей видят новую версию и обновляются сами.
 #
-# Как выпустить: поднять "version" в package.json, закоммитить, поставить тег v<версия>
-# и отправить его на GitHub (git push origin v1.0.1). Остальное — здесь.
+# Как выпустить: поднять "version" в package.json (и написать раздел в CHANGELOG.md),
+# закоммитить и отправить в main. Если выпуска с такой версией ещё нет — он соберётся здесь.
+# Можно и вручную: Actions → «Выпуск» → Run workflow.
 name: Выпуск
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 env:
   WHISPER_CPP: v1.9.6
 
 jobs:
+  # Новая ли версия: выпуск v<version из package.json> ещё не существует
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p 'require("./package.json").version')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "Выпуск v$V уже есть — собирать нечего"; echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Новая версия v$V"; echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # Копия моделей распознавания в Releases этого репозитория (один раз): приложение качает
   # их отсюда, а если не вышло — с исходных сайтов.
   models:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,11 +80,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-
-      - name: Версия в package.json совпадает с тегом
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: test "v$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME}"
 
       - name: Распознаватель (whisper.cpp ${{ env.WHISPER_CPP }})
         shell: pwsh
@@ -179,8 +197,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [windows, mac]
-    if: always() && needs.windows.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, windows, mac]
+    if: always() && needs.windows.result == 'success' && needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -190,9 +208,10 @@ jobs:
       - name: Выложить выпуск
         env:
           GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.check.outputs.version }}
         run: |
           rm -rf out/e2e-*
           ls -laR out
-          NOTES=$(awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)
+          NOTES=$(awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)
           [ -n "$NOTES" ] || NOTES="Новая версия «Титров»."
-          gh release create "$GITHUB_REF_NAME" out/*/* --title "Титры ${GITHUB_REF_NAME#v}" --notes "$NOTES" --latest
+          gh release create "v$V" out/*/* --target "$GITHUB_SHA" --title "Титры $V" --notes "$NOTES" --latest
