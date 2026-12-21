@@ -27,9 +27,26 @@ const DEV = !process.env.TITRY_RES;
 const RES = process.env.TITRY_RES || ROOT;
 const DATA = process.env.TITRY_DATA || path.join(ROOT, ".data");
 const MEDIA = path.join(DATA, "media");
-const OUT = process.env.TITRY_OUT || path.join(DATA, "out");
 const CACHE = path.join(DATA, ".cache");
-for (const d of [MEDIA, OUT, CACHE]) fs.mkdirSync(d, { recursive: true });
+for (const d of [MEDIA, CACHE]) fs.mkdirSync(d, { recursive: true });
+// Папка для роликов (Видео/Титры). Если туда нельзя писать (защита папок Windows, OneDrive) —
+// кладём в данные приложения, а не падаем
+const OUT = (() => {
+  const want = process.env.TITRY_OUT || path.join(DATA, "out");
+  try {
+    fs.mkdirSync(want, { recursive: true });
+    fs.accessSync(want, fs.constants.W_OK);
+    return want;
+  } catch (e) {
+    console.error(`нельзя писать в ${want}: ${e.message} — ролики будут в папке приложения`);
+    const alt = path.join(DATA, "out");
+    fs.mkdirSync(alt, { recursive: true });
+    return alt;
+  }
+})();
+// Неожиданная ошибка в фоне не должна ронять всё приложение: пишем в журнал и работаем дальше
+process.on("uncaughtException", (e) => console.error("ошибка:", e?.stack ?? e));
+process.on("unhandledRejection", (e) => console.error("ошибка (promise):", e?.stack ?? e));
 const EXE = process.platform === "win32" ? ".exe" : "";
 // Режим сайта (сервер в интернете, заходят с телефонов): вход по коду, очередь, уборка старого.
 // TITRY_WEB=1, TITRY_CODES — коды-приглашения через запятую, HOST/PORT — где слушать.
