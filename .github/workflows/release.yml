@@ -138,7 +138,9 @@ jobs:
         run: |
           npm i --prefix "$RUNNER_TEMP/pw" playwright-core@1.63.0
           export PW_MODULE="$RUNNER_TEMP/pw/node_modules/playwright-core"
-          node test/e2e.cjs release/win-unpacked/TitryStudio.exe
+          # копия вне папки проекта: иначе программа найдёт библиотеки из node_modules проекта, а у друзей их нет
+          cp -r release/win-unpacked "$RUNNER_TEMP/app"
+          node test/e2e.cjs "$RUNNER_TEMP/app/TitryStudio.exe"
 
       - name: Журнал приложения
         if: always()

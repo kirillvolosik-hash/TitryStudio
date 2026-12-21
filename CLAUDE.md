@@ -55,6 +55,8 @@
 - Docker: Chrome нужен `shm_size: 1gb`. В облачной сессии Docker собирается только с доверием прокси
   (копия Dockerfile с сертификатом, `--network host`), а `vendor/chrome` тут — обёртка Playwright, не настоящий файл.
 - Сайт в режиме разработки отдаёт собранный `dist/ui` — после правок окна `npm run build:ui`.
+- Всё, что сервер берёт в собранной программе (и что требуют её библиотеки, например `react` для `@remotion/renderer`),
+  должно быть в `dependencies`, не в `devDependencies` — иначе у друзей «Внутренняя часть приложения остановилась (код 1)».
 
 ## Как добавить новый стиль (подстиль «Титров»)
 1. Сделать его в студии (VideoEditor) как обычно: файл в `remotion/`, запись в `TITRY_SUBS`
@@ -62,7 +64,8 @@
 2. Скопировать сюда изменённые файлы из `app/` и `remotion/` (не затирая `app/flavor.ts` и правки под
    флагом `TITRY_APP`; сравнить `git diff`). Новые шрифты Мака — добавить замену в `scripts/gen-compat-fonts.py`.
 3. Проверить: `npx tsc --noEmit`, `npm run build`, `npx electron-builder --linux dir` и
-   `node test/e2e.cjs release/linux-unpacked/TitryStudio --no-sandbox` (под `xvfb-run`).
+   `node test/e2e.cjs <копия>/TitryStudio --no-sandbox` (под `xvfb-run`). Сначала скопировать `release/linux-unpacked`
+   **вне папки проекта**: изнутри программа находит библиотеки из `node_modules` проекта и проверка врёт.
 4. Выпустить обновление (ниже) — у друзей появится само.
 
 ## Как выпустить обновление
