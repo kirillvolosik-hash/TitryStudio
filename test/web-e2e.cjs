@@ -70,11 +70,11 @@ const sec = (t0) => Math.round((Date.now() - t0) / 1000) + "s";
   while (Date.now() - r0 < 20 * 60000) {
     await p.waitForTimeout(3000);
     t = (await p.locator(".jobCard").textContent().catch(() => "")) || "";
-    if (/готов|не получился/i.test(t)) break;
+    if (/Ролик готов|не получился/i.test(t)) break;
   }
   console.log("экспорт за", sec(r0) + ":", t.slice(0, 120));
   await p.screenshot({ path: `${SHOTS}/web-4-done.png` });
-  if (!/готов/i.test(t)) throw new Error("ролик не отрендерился");
+  if (!/Ролик готов/i.test(t)) throw new Error("ролик не отрендерился");
   // ролик скачивается
   const href = await p.locator(".jobCard a[href*='/out/']").first().getAttribute("href").catch(() => null);
   if (href) {
