@@ -3327,6 +3327,8 @@ html[data-touch] .lyrTick { width: 6px; }
   .railBtn { flex: 1; flex-direction: row; justify-content: center; gap: 6px; padding: 9px 4px; font-size: 13px; }
   .railDot { top: 6px; right: 10px; }
   /* «Стиль» и «Слова» — одна панель, показываем свою половину */
+  .tlTools { gap: 5px; }
+  .tlTools button { flex: 1 1 0; min-width: 0; padding: 7px 2px; font-size: 12.5px; }
   .tool[data-view="words"] .block > :not(.lyricsBox) { display: none; }
   .tool[data-view="words"] .lyricsBox > :not(.wordsPart) { display: none; }
   .tool[data-view="style"] .wordsPart { display: none; }
