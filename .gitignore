@@ -5,3 +5,4 @@ vendor/
 release/
 *.log
 e2e-shots/
+.ccr-ca.crt

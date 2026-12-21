@@ -1,0 +1,59 @@
+# Сайт для телефонов: собирает Docker-образ сервера, проверяет его целиком (вход → песня → слова →
+# ролик) и кладёт в ghcr.io. Сервер в интернете сам подтягивает новый образ (watchtower).
+name: web
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: web
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Имя образа
+        id: img
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Сборка
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: titry-web:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Проверка целиком
+        run: |
+          docker run -d --name t --shm-size=1g -p 8080:8080 -e TITRY_CODES=ci-test titry-web:test
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/api/me && break; sleep 2; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/upload -X POST)" = 401
+          npm i --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          E2E_SHOTS=$PWD/e2e-shots node test/web-e2e.cjs http://127.0.0.1:8080 ci-test phone
+      - name: Журнал сервера
+        if: always()
+        run: docker logs t 2>&1 | tail -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-shots
+          path: e2e-shots
+      - name: В ghcr.io
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag titry-web:test ${{ steps.img.outputs.name }}:latest
+          docker tag titry-web:test ${{ steps.img.outputs.name }}:${GITHUB_SHA::7}
+          docker push ${{ steps.img.outputs.name }}:latest
+          docker push ${{ steps.img.outputs.name }}:${GITHUB_SHA::7}

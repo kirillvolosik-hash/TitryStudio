@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#09090a" />
+<title>Коды — Титры</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #09090a; color: #f2f2f3; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px 40px; }
+  h1 { font: 22px Impact, "Arial Black", sans-serif; letter-spacing: 1.5px; margin: 6px 0 4px; }
+  .muted { color: #8e8e95; font-size: 13.5px; }
+  .box { background: #111113; border: 1px solid #28282c; border-radius: 18px; padding: 16px; margin-top: 16px; display: grid; gap: 10px; }
+  input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid #28282c; background: #09090a; color: inherit; width: 100%; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 12px 16px; background: linear-gradient(180deg, #fff, #cfcfd4); color: #09090a; }
+  button.ghost { background: #1b1b1e; color: #f2f2f3; border: 1px solid #28282c; font-weight: 600; padding: 8px 12px; font-size: 13.5px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .code { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px 0; border-top: 1px solid #28282c; }
+  .code:first-child { border-top: 0; }
+  .code b { font-size: 17px; letter-spacing: 0.5px; }
+  .code .acts { grid-row: span 2; display: flex; gap: 6px; align-items: center; }
+  .err { color: #ff7a8a; font-size: 14px; }
+  .ok { color: #7fdcb4; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Коды для друзей</h1>
+  <div class="muted">Каждому другу — свой код. Забрал код — друг больше не войдёт (ролики, что он уже скачал, остаются у него).</div>
+  <div id="app"></div>
+</main>
+<script>
+const $ = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const app = document.getElementById("app");
+const api = async (body) => {
+  const r = await fetch("/api/admin", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  return r.json().catch(() => ({ ok: false, error: "Нет связи с сервером" }));
+};
+const invite = (code) => `Титры: ${location.origin} — код входа: ${code}\nНа айфоне: открой ссылку в Safari → «Поделиться» → «На экран Домой».`;
+const loginView = (err) => {
+  app.replaceChildren($(`<form class="box"><div>Войди своим кодом (TITRY_ADMIN)</div>
+    <input name="c" placeholder="Твой код" autocapitalize="none" autocorrect="off" />
+    ${err ? `<div class="err">${esc(err)}</div>` : ""}<button>Войти</button></form>`));
+  app.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const code = e.target.c.value.trim();
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }).then((r) => r.json()).catch(() => ({}));
+    if (!r.ok) return loginView(r.error || "Не получилось войти");
+    load();
+  };
+};
+const view = (d, note) => {
+  const list = d.codes.length
+    ? d.codes.map((c) => `<div class="code"><b>${esc(c.code)}</b><span class="acts">
+        <button class="ghost" data-copy="${esc(c.code)}">Отправить</button>
+        <button class="ghost" data-del="${esc(c.code)}">Забрать</button></span>
+        <span class="muted">${esc(c.name || "без имени")} · с ${esc(c.added)}</span></div>`).join("")
+    : `<div class="muted">Пока никому не выдано.</div>`;
+  app.replaceChildren(
+    $(`<form class="box"><b>Выдать код</b>
+      <input name="n" placeholder="Кому (например, Дима)" />
+      <input name="c" placeholder="Свой код (пусто — придумаю сам)" autocapitalize="none" autocorrect="off" />
+      <button>Выдать</button>${note ? `<div class="ok">${esc(note)}</div>` : ""}</form>`),
+    $(`<div class="box"><b>Выданные коды</b><div>${list}</div>
+      ${d.fixed ? `<div class="muted">И ещё ${d.fixed} — заданы при создании сервера (TITRY_CODES), тут их не видно.</div>` : ""}</div>`),
+  );
+  app.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await api({ add: { name: e.target.n.value, code: e.target.c.value } });
+    const c = r.codes?.[r.codes.length - 1];
+    if (r.ok) view(r, c ? `Готово: ${c.code} — нажми «Отправить» рядом с ним` : "");
+  };
+  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Забрать код ${b.dataset.del}? Друг с ним больше не войдёт.`)) return;
+    const r = await api({ remove: b.dataset.del });
+    if (r.ok) view(r, "Код забран");
+  }));
+  app.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+    const text = invite(b.dataset.copy);
+    if (navigator.share) return navigator.share({ text }).catch(() => {});
+    await navigator.clipboard?.writeText(text);
+    b.textContent = "Скопировано";
+  }));
+};
+const load = async () => {
+  const d = await api();
+  if (!d.ok) return loginView(d.error && !/Кирилла/.test(d.error) ? d.error : "");
+  view(d);
+};
+load();
+</script>
+</body>
+</html>

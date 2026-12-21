@@ -12,7 +12,7 @@ import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { renderMedia, selectComposition } from "@remotion/renderer";
@@ -20,6 +20,7 @@ import { createAutoPics } from "./autopics.mjs";
 import { createCutout } from "./cutout.mjs";
 import { createModels } from "./models.mjs";
 import { recognize } from "../engine/lyrics.mjs";
+import { createWebAuth, createQueue, startCleanup } from "./web.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEV = !process.env.TITRY_RES;
@@ -30,6 +31,9 @@ const OUT = process.env.TITRY_OUT || path.join(DATA, "out");
 const CACHE = path.join(DATA, ".cache");
 for (const d of [MEDIA, OUT, CACHE]) fs.mkdirSync(d, { recursive: true });
 const EXE = process.platform === "win32" ? ".exe" : "";
+// Режим сайта (сервер в интернете, заходят с телефонов): вход по коду, очередь, уборка старого.
+// TITRY_WEB=1, TITRY_CODES — коды-приглашения через запятую, HOST/PORT — где слушать.
+const WEB = process.env.TITRY_WEB === "1";
 
 // ---- Программы внутри приложения ----
 // ffmpeg и компоновщик Remotion лежат в пакете @remotion/compositor-<система>; в собранном
@@ -59,7 +63,7 @@ const CHROME = (() => {
   const find = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isDirectory() || (e.isSymbolicLink() && fs.statSync(p).isDirectory())) {
+      if (e.isDirectory() || (e.isSymbolicLink() && fs.statSync(p, { throwIfNoEntry: false })?.isDirectory())) {
         const r = find(p);
         if (r) return r;
       } else if (e.name === `chrome-headless-shell${EXE}`) return p;
@@ -76,6 +80,11 @@ process.env.LD_LIBRARY_PATH = ffEnv.LD_LIBRARY_PATH ?? process.env.LD_LIBRARY_PA
 process.env.DYLD_LIBRARY_PATH = ffEnv.DYLD_LIBRARY_PATH ?? process.env.DYLD_LIBRARY_PATH;
 
 const models = createModels(path.join(DATA, "models"));
+const webAuth = createWebAuth({ DATA, codes: process.env.TITRY_CODES, admin: process.env.TITRY_ADMIN });
+// одна тяжёлая задача за раз: на сервере их ставят несколько человек
+const renderQueue = createQueue(WEB ? 1 : 2);
+const lyricsQueue = createQueue(1);
+if (WEB) startCleanup([MEDIA, OUT, path.join(CACHE, "lyrics")], 3 * 24 * 3600 * 1000);
 
 // Сообщение окну приложения (Electron): открыть папку и т.п. Без Electron — сами.
 const tellApp = (msg) => {
@@ -84,7 +93,17 @@ const tellApp = (msg) => {
 };
 
 const app = express();
+app.set("trust proxy", true);
 app.use(express.json({ limit: "5mb" }));
+if (WEB) app.use(webAuth.middleware);
+app.post("/api/login", (req, res) => webAuth.login(req, res));
+app.get("/api/me", (req, res) => res.json({ web: WEB, ok: !WEB || webAuth.ok(req) }));
+// занят ли сервер (рендер, распознавание) — обновление на сервере ждёт, пока освободится
+app.get("/api/health", (_req, res) => res.json({ ok: true, busy: renderQueue.busy() + lyricsQueue.busy() }));
+// Страница Кирилла: коды для друзей (выдать, забрать) — без терминала, с телефона
+app.get("/api/admin", (req, res) => (WEB ? webAuth.adminApi(req, res) : res.status(404).end()));
+app.post("/api/admin", (req, res) => (WEB ? webAuth.adminApi(req, res) : res.status(404).end()));
+app.get("/admin", (_req, res) => (WEB ? res.sendFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "admin.html")) : res.status(404).end()));
 // Рендер открывает файлы с другого адреса — разрешаем (сервер слушает только этот компьютер)
 app.use(
   "/media",
@@ -108,10 +127,10 @@ const upload = multer({
         .basename(original, path.extname(original))
         .replace(/[^\p{L}\p{N}_-]+/gu, "_")
         .slice(0, 60);
-      cb(null, `${Date.now()}-${base || "file"}${ext}`);
+      cb(null, `${Date.now()}-${WEB ? randomBytes(4).toString("hex") + "-" : ""}${base || "file"}${ext}`);
     },
   }),
-  limits: { fileSize: 4 * 1024 ** 3 },
+  limits: { fileSize: WEB ? 300 * 1024 ** 2 : 4 * 1024 ** 3 },
 });
 app.post("/api/upload", upload.single("file"), (req, res) => {
   res.json({ url: `/media/${encodeURIComponent(req.file.filename)}` });
@@ -170,7 +189,8 @@ app.post("/api/render", (req, res) => {
     kbps: o.bitrateMode === "custom" && Number(o.bitrateKbps) >= 500 ? Math.min(200000, Math.round(Number(o.bitrateKbps))) : null,
   };
   const origin = `http://127.0.0.1:${PORT}`;
-  const abs = (u) => (u && u.startsWith("/") ? origin + u : u);
+  // рендер берёт файлы с этого же сервера — со служебным ключом, без входа
+  const abs = (u) => (u && u.startsWith("/") ? origin + u + (WEB ? `${u.includes("?") ? "&" : "?"}k=${webAuth.internal}` : "") : u);
   const inputProps = {
     ...props,
     fps: opts.fps,
@@ -184,11 +204,12 @@ app.post("/api/render", (req, res) => {
   const d = new Date();
   const two = (n) => String(n).padStart(2, "0");
   const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
-  const file = `Titry-${stamp}.mp4`;
+  const file = `Titry-${stamp}${WEB ? "-" + randomBytes(4).toString("hex") : ""}.mp4`;
   const job = { status: "Готовлю…", progress: 0, url: null, error: null };
   jobs.set(id, job);
 
-  (async () => {
+  renderQueue(job, async () => {
+    job.status = "Готовлю…";
     const serveUrl = await getBundle();
     // «Мокрое стекло» рисуется видеокартой (WebGL) — без этого флага браузер рендера её не даёт
     const chromiumOptions = props.lyrics?.glass ? { gl: "angle" } : {};
@@ -230,7 +251,7 @@ app.post("/api/render", (req, res) => {
     job.progress = 1;
     job.url = `/out/${file}`;
     job.file = path.join(OUT, file);
-  })().catch((e) => {
+  }).catch((e) => {
     console.error(e);
     job.status = "Ошибка";
     job.error = String(e?.message ?? e).slice(0, 600);
@@ -242,7 +263,7 @@ app.post("/api/render", (req, res) => {
 app.get("/api/render/:id", (req, res) => {
   const job = jobs.get(req.params.id);
   if (!job) return res.status(404).json({ error: "Нет такой задачи" });
-  res.json(job);
+  res.json(job.waiting ? { ...job, status: `В очереди: перед тобой ${job.waiting}` } : job);
 });
 
 // ---- Текст вокала ----
@@ -267,7 +288,9 @@ app.post("/api/lyrics", (req, res) => {
   const job = lyricJobs.get(id);
   if (job?.status === "error") lyricJobs.delete(id); // ошибку показываем один раз, следующий запрос пробует заново
   if (job) {
-    if (job.stage === "models") {
+    job.seen = Date.now();
+    if (job.waiting) job.text = `В очереди: перед тобой ${job.waiting}`;
+    else if (job.stage === "models") {
       const sh = models.share(NEED);
       job.text = `Скачиваю модели для распознавания (один раз, ${models.sizeMb(NEED)} МБ): ${pct(sh ?? 1)}`;
     } else if (job.stage === "voice") job.text = `Отделяю голос от бита: ${pct(job.p ?? 0)}`;
@@ -278,9 +301,12 @@ app.post("/api/lyrics", (req, res) => {
     }
     return res.json(job);
   }
-  const next = { status: "working", stage: "models", text: "Готовлю распознавание…", error: null };
+  const next = { status: "working", stage: "models", text: "Готовлю распознавание…", error: null, seen: Date.now() };
   lyricJobs.set(id, next);
-  (async () => {
+  lyricsQueue(next, async () => {
+    // окно ушло (закрыли страницу, поменяли текст) — пока ждали очереди, не тратим на него сервер
+    if (WEB && Date.now() - next.seen > 30000) return void lyricJobs.delete(id);
+    next.text = "Готовлю распознавание…";
     if (!fs.existsSync(WHISPER)) throw new Error("в приложении нет распознавателя (whisper-cli) — переустанови приложение");
     const [whisperModel, vocalModel] = await Promise.all(NEED.map((n) => models.ensure(n)));
     next.stage = "voice";
@@ -303,7 +329,7 @@ app.post("/api/lyrics", (req, res) => {
     fs.writeFileSync(json + ".tmp", JSON.stringify(r));
     fs.renameSync(json + ".tmp", json);
     lyricJobs.delete(id);
-  })().catch((e) => {
+  }).catch((e) => {
     console.error(e);
     next.status = "error";
     next.error = String(e?.message ?? e).slice(-300);
@@ -312,10 +338,11 @@ app.post("/api/lyrics", (req, res) => {
 });
 
 app.post("/api/open-out", (req, res) => {
+  if (WEB) return res.json({ ok: false });
   tellApp({ type: "open", path: OUT, file: req.body?.file ? path.join(OUT, path.basename(String(req.body.file))) : null });
   res.json({ ok: true });
 });
-app.get("/api/app-info", (_req, res) => res.json({ out: OUT, platform: process.platform, version: process.env.TITRY_VERSION || "dev" }));
+app.get("/api/app-info", (_req, res) => res.json({ out: WEB ? null : OUT, web: WEB, platform: process.platform, version: process.env.TITRY_VERSION || "dev" }));
 
 // ---- Окно ----
 if (DEV && !fs.existsSync(path.join(RES, "dist/ui/index.html"))) {
@@ -335,7 +362,7 @@ if (DEV && !fs.existsSync(path.join(RES, "dist/ui/index.html"))) {
   app.use((req, res, next) => (req.method === "GET" && !req.path.startsWith("/api/") ? res.sendFile(path.join(UI, "index.html")) : next()));
 }
 
-const server = app.listen(Number(process.env.PORT) || 0, "127.0.0.1", () => {
+const server = app.listen(Number(process.env.PORT) || 0, process.env.HOST || "127.0.0.1", () => {
   PORT = server.address().port;
   console.log(`Титры: http://127.0.0.1:${PORT}`);
   console.log(`ffmpeg: ${FFMPEG}\nwhisper: ${WHISPER}\nchrome: ${CHROME ?? "(Remotion скачает сам)"}\nданные: ${DATA}\nролики: ${OUT}\nядер: ${os.cpus().length}`);

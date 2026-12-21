@@ -28,7 +28,8 @@ import { TEXT_FONTS, fontByKey } from "../remotion/fonts";
 import { PLATE_WAVES, PlateWave } from "../remotion/NowPlaying";
 import { RATE_DEFAULTS, RATE_FIELDS, RATE_FONTS, RATE_VARIANTS, RateSet, buildRating, ratingPiece, useRatingLibrary } from "./rating";
 import { PALETTES } from "../remotion/Rating";
-import { ALT_KEY, TITRY_APP } from "./flavor";
+import { ALT_KEY, TITRY_APP, TOUCH, env, eatNextClick } from "./flavor";
+import { ShareVideo } from "./Share";
 
 type Track = { name: string; url: string };
 const TAP_GAP = 650; // мс между нажатиями, чтобы они считались одним двойным/тройным кликом (тап по тачпаду медленнее)
@@ -445,6 +446,9 @@ export const App: React.FC = () => {
   const [videoOpen, setVideoOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rhythmBusy, setRhythmBusy] = useState<string | null>(null);
+  // На телефоне «Стиль» делится на две вкладки: настройки и «Слова» (правка текста по словам)
+  const [view, setView] = useState<"style" | "words">("style");
+  const [sheet, setSheet] = useState(false); // панель развёрнута на весь экран (телефон)
   const [tab, setTab] = useState<Tab>(() =>
     loadList<Clip>("clips").length && localStorage.getItem("track") && localStorage.getItem("track") !== "null"
       ? "style"
@@ -827,11 +831,13 @@ export const App: React.FC = () => {
   }, [s.lyricsText]);
   const [lyrics, setLyrics] = useState<LyricsState>({ status: "idle", words: [] });
   const [lyricsTry, setLyricsTry] = useState(0); // «Попробовать ещё раз» в мастере
+  const lyricsTyping = s.lyricsText.trim() !== lyricsText; // ещё печатают — не запускаем лишнее распознавание
   useEffect(() => {
     if (!lyricsMode || !track) {
       setLyrics({ status: "idle", words: [] });
       return;
     }
+    if (lyricsTyping) return;
     let stop = false;
     let timer = 0;
     setLyrics({ status: "working", words: [] });
@@ -856,7 +862,7 @@ export const App: React.FC = () => {
       stop = true;
       window.clearTimeout(timer);
     };
-  }, [lyricsMode, track?.url, lyricsText, lyricsTry]);
+  }, [lyricsMode, track?.url, lyricsText, lyricsTry, lyricsTyping]);
 
   // Исправленные руками слова: для каждого трека (и своего текста песни) отдельно
   const [lyricEdits, setLyricEdits] = useState<Record<string, LyricEdits>>(() => load("lyricEdits", {}));
@@ -1741,7 +1747,7 @@ export const App: React.FC = () => {
   return (
     <>
     {splash !== "off" && <Splash onReveal={() => setSplash("out")} onDone={() => setSplash("off")} />}
-    <div className="app" data-splash={splash}>
+    <div className="app" data-splash={splash} data-sheet={sheet ? "1" : undefined}>
       <header>
         <div className="logo" title="Показать заставку" onClick={() => setSplash("on")}>
           {TITRY_APP ? (
@@ -1780,8 +1786,8 @@ export const App: React.FC = () => {
               </>
             )}
           </div>
-          <button className="ghost" onClick={() => setWizard(true)}>
-            Новый эдит
+          <button className="ghost newEdit" onClick={() => setWizard(true)}>
+            Новый<span className="deskOnly"> эдит</span>
           </button>
           <button className="ghost" onClick={() => fileInput.current?.click()}>
             + Добавить файлы
@@ -1844,12 +1850,15 @@ export const App: React.FC = () => {
               <>
                 <div className="jobTitle">Ролик готов 🎉</div>
                 <div className="row">
-                  <a className="jobBtn" href={job.url} download>
+                  {env.web && <ShareVideo url={job.url} />}
+                  <a className={env.web ? "ghost jobLink" : "jobBtn"} href={job.url} download>
                     Скачать
                   </a>
-                  <button className="ghost" onClick={() => fetch("/api/open-out", { method: "POST" })}>
-                    Открыть папку
-                  </button>
+                  {!env.web && (
+                    <button className="ghost" onClick={() => fetch("/api/open-out", { method: "POST" })}>
+                      Открыть папку
+                    </button>
+                  )}
                 </div>
               </>
             ) : (
@@ -1874,15 +1883,41 @@ export const App: React.FC = () => {
             // в приложении «Титры» — только трек и стиль (клипы, эффекты, плеер и помощник — для эдитов)
             .filter(([k]) => !TITRY_APP || k === "track" || k === "style")
             .map(([k, label, d, done]) => (
-            <button key={k} className={`railBtn ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>
+            <button
+              key={k}
+              className={`railBtn ${tab === k && !(k === "style" && view === "words") ? "on" : ""}`}
+              onClick={() => {
+                if (tab === k && view === "style") setSheet((v) => !v);
+                setTab(k);
+                setView("style");
+              }}
+            >
               <Icon d={d} />
               <span>{label}</span>
               {done && <i className="railDot" />}
             </button>
           ))}
+          {lyricsMode && (
+            <button
+              className={`railBtn phoneOnly ${tab === "style" && view === "words" ? "on" : ""}`}
+              onClick={() => {
+                if (tab === "style" && view === "words") setSheet((v) => !v);
+                setTab("style");
+                setView("words");
+              }}
+            >
+              <Icon d={ICONS.words} />
+              <span>Слова</span>
+              {lyrics.status === "ready" && <i className="railDot" />}
+            </button>
+          )}
         </nav>
 
-        <aside className={`tool ${tab === "ai" ? "chatTool" : ""}`}>
+        <aside className={`tool ${tab === "ai" ? "chatTool" : ""}`} data-view={view}>
+          <button className="sheetGrip phoneOnly" aria-label={sheet ? "Свернуть панель" : "Развернуть панель"} onClick={() => setSheet((v) => !v)}>
+            <i />
+            <span>{sheet ? "Свернуть — показать ролик" : "Развернуть"}</span>
+          </button>
           {tab === "ai" && (
             <Assistant
               messages={chat}
@@ -2571,6 +2606,7 @@ export const App: React.FC = () => {
                   </>
                   )}
                   <Slider label="Размер текста" value={s.lyricsSize} min={0.5} max={3} step={0.05} hint={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("lyricsSize", v)} />
+                  <div className="wordsPart">
                   <LyricsEditor
                     words={pieceWords}
                     edits={edits}
@@ -2610,6 +2646,7 @@ export const App: React.FC = () => {
                       </button>
                     </div>
                   )}
+                  </div>
                 </div>
               )}
 
@@ -2892,6 +2929,7 @@ export const App: React.FC = () => {
               }
               onLyric={(t) => {
                 setTab("style");
+                setView("words");
                 setLyricFocus((f) => ({ t, n: (f?.n ?? 0) + 1 }));
               }}
             />
@@ -3351,6 +3389,7 @@ const ICONS = {
   track: "M9 18V5l11-2v13M6 21a3 3 0 100-6 3 3 0 000 6zM17 19a3 3 0 100-6 3 3 0 000 6z",
   clips: "M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zM7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4",
   style: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  words: "M4 6h16M4 12h10M4 18h13",
   fx: "M13 2L4 14h7l-1 8 9-12h-7z",
   plate: "M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1zM7 10v4M10 9v6M13 11v2M16 9.5v5",
   export: "M12 16V4M7 9l5-5 5 5M4 20h16",
@@ -3383,6 +3422,12 @@ const Timeline: React.FC<{
   // Ножницы: пока зажат ⌥ Option или ⌘ — нажатие на дорожку режет/склеивает строки текста
   const [mod, setMod] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
+  // Пальцем (айфон): вместо Alt/Shift/тройного клика — выбранный инструмент. «Листать» — дорожка
+  // листается пальцем, касание перематывает; остальные — что делает касание строки.
+  const [tool, setTool] = useState<"view" | "move" | "cut" | "slide" | "key">(TOUCH ? "view" : "move");
+  // Масштаб дорожки: 0 — вся песня в ширину, иначе точек на секунду (на телефоне длинную песню не разглядеть)
+  const [pps, setPps] = useState(0);
+  const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const on = (e: KeyboardEvent) => setMod(e.altKey || e.metaKey);
     const off = () => setMod(false);
@@ -3430,7 +3475,7 @@ const Timeline: React.FC<{
     const draw = () => {
       const c = cv.current;
       if (!c) return;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 16000 / Math.max(1, c.clientWidth));
       const W = Math.max(1, Math.round(c.clientWidth * dpr));
       const H = Math.max(1, Math.round(c.clientHeight * dpr));
       c.width = W;
@@ -3464,9 +3509,10 @@ const Timeline: React.FC<{
       window.removeEventListener("resize", draw);
       mo.disconnect();
     };
-  }, [analysis, p.audioStart, p.beats, introLen, dur]);
+  }, [analysis, p.audioStart, p.beats, introLen, dur, pps]);
 
-  const step = dur > 40 ? 5 : dur > 16 ? 2 : 1;
+  const bodyW = body.current?.clientWidth ?? 600;
+  const step = [1, 2, 5, 10, 30, 60].find((x) => (x / dur) * bodyW >= 36) ?? 60;
   const ticks: number[] = [];
   for (let t = 0; t <= dur + 0.001; t += step) ticks.push(t);
   const t = Math.min(dur, frame / FPS);
@@ -3476,7 +3522,7 @@ const Timeline: React.FC<{
     const r = body.current?.getBoundingClientRect();
     return r ? Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * dur : 0;
   };
-  const scissors = !!p.lyrics && mod;
+  const scissors = !!p.lyrics && (mod || tool === "cut");
   const plan =
     scissors && hoverX !== null && p.lyrics ? planCut(p.lyrics.words, xToT(hoverX), (10 / width) * dur) : null;
 
@@ -3498,21 +3544,42 @@ const Timeline: React.FC<{
   };
   const sec = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)} с`;
   const lyrDown = (e: React.PointerEvent, i: number, mode: LyrDrag["mode"], k?: string) => {
-    if (e.altKey || e.metaKey) return; // с ⌥/⌘ — ножницы, их ловит дорожка
+    if (e.altKey || e.metaKey || tool === "cut") return; // с ⌥/⌘ — ножницы, их ловит дорожка
+    const l = lines[i];
+    if (tool === "view") {
+      // листаем: касание без сдвига пальца — перемотать и открыть слова этой строки
+      e.stopPropagation();
+      const x0 = e.clientX;
+      const off = () => {
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", off);
+      };
+      const up = (ev: PointerEvent) => {
+        off();
+        if (Math.abs(ev.clientX - x0) > 8) return;
+        seek(ev.clientX);
+        onLyric(l.from + 0.05);
+      };
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", off);
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
-    const l = lines[i];
     // тройной клик по строке — акцент на слове, ближайшем к курсору
     const now = performance.now();
     const tp = taps.current;
     taps.current = tp.i === i && now - tp.at < TAP_GAP ? { i, n: tp.n + 1, at: now } : { i, n: 1, at: now };
-    if (taps.current.n === 3 && !e.shiftKey) {
+    if ((taps.current.n === 3 && !e.shiftKey) || tool === "key") {
       const at = xToT(e.clientX);
       const w = l.words.filter((x) => x.k).reduce((m, x) => (Math.abs(x.s - at) < Math.abs(m.s - at) ? x : m), l.words[0]);
-      if (w.k) onKeyword(w.k);
+      if (w.k) {
+        if (TOUCH) eatNextClick();
+        onKeyword(w.k);
+      }
       return;
     }
-    if (e.shiftKey) {
+    if (e.shiftKey || tool === "slide") {
       // Shift+клик — включить/выключить наезд снизу у этой строки и сразу показать стык
       if (l.words[0].k) onSlide(l.words[0].k);
       playerRef.current?.seekTo(Math.max(0, Math.round((l.from - 0.8) * FPS)));
@@ -3575,28 +3642,89 @@ const Timeline: React.FC<{
     window.addEventListener("pointerup", onUp);
   };
 
+  // Во время проигрывания приближенная дорожка едет за бегунком
+  useEffect(() => {
+    const sc = scroller.current;
+    if (!sc || !pps || lyrDragging.current) return;
+    const x = (t / dur) * bodyW;
+    if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - 24) sc.scrollLeft = x - sc.clientWidth * 0.25;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frame, pps]);
+
+  const TOOLS: [typeof tool, string, string][] = [
+    ["view", "Листать", "листай пальцем · нажми строку — её слова"],
+    ["move", "Двигать", "тяни строку, её края или черточки слов"],
+    ["cut", "Резать", "нажми между словами — разрезать, на разрез — склеить"],
+    ["slide", "Наезд", "нажми строку — наедет снизу, ещё раз — убрать"],
+    ["key", "Акцент", "нажми слово в строке — станет ключевым"],
+  ];
+  const hint = TOUCH
+    ? TOOLS.find((x) => x[0] === tool)![2]
+    : p.lyrics
+      ? `Тяни — сдвинуть · ${ALT_KEY} + клик — разрезать · Shift + клик — наезд снизу`
+      : "Нажми на дорожку — ролик перемотается";
+
   return (
     <div className="tl">
       <div className="tlBar">
         <b>{fmtTime(t)}</b>
         <span className="muted"> / {fmtTime(dur)}</span>
-        <span className="tlHint">
-          {p.lyrics ? `Тяни — сдвинуть · ${ALT_KEY} + клик — разрезать · Shift + клик — наезд снизу` : "Нажми на дорожку — ролик перемотается"}
+        <span className="tlHint">{hint}</span>
+        <span className="tlZoom" role="group" aria-label="Масштаб дорожки">
+          <button className="ghost" aria-label="Отдалить" disabled={!pps} onClick={() => setPps((v) => (v <= 12 ? 0 : Math.round(v / 2)))}>
+            −
+          </button>
+          <button
+            className="ghost"
+            aria-label="Приблизить"
+            disabled={pps >= 160}
+            onClick={() => setPps((v) => (v ? v * 2 : Math.max(12, Math.round(((body.current?.clientWidth ?? 600) / dur) * 2))))}
+          >
+            +
+          </button>
         </span>
       </div>
+      {p.lyrics && TOUCH && (
+        <div className="tlTools" role="group" aria-label="Что делает касание дорожки">
+          {TOOLS.map(([k, label]) => (
+            <button key={k} className={tool === k ? "on" : ""} aria-pressed={tool === k} onClick={() => setTool(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="tlScroll" ref={scroller}>
       <div
-        className={`tlBody ${scissors ? "scissors" : ""}`}
+        className={`tlBody ${scissors ? "scissors" : ""} ${TOUCH && tool !== "view" ? "lock" : ""}`}
         ref={body}
+        style={pps ? { width: `${Math.round(dur * pps)}px` } : undefined}
         onPointerDown={(e) => {
-          if (p.lyrics && (e.altKey || e.metaKey)) {
-            const pl = planCut(p.lyrics.words, xToT(e.clientX), (10 / width) * dur);
+          if (p.lyrics && (e.altKey || e.metaKey || tool === "cut")) {
+            const pl = planCut(p.lyrics.words, xToT(e.clientX), ((TOUCH ? 24 : 10) / width) * dur);
             if (pl) onCut(pl);
+            return;
+          }
+          if (TOUCH) {
+            // пальцем: перемотка по касанию, а не по каждому движению — иначе не полистать
+            const x0 = e.clientX;
+            const el = e.currentTarget;
+            const off = () => {
+              el.removeEventListener("pointerup", up);
+              el.removeEventListener("pointercancel", off);
+            };
+            const up = (ev: PointerEvent) => {
+              off();
+              if (Math.abs(ev.clientX - x0) < 8) seek(ev.clientX);
+            };
+            el.addEventListener("pointerup", up);
+            el.addEventListener("pointercancel", off);
             return;
           }
           e.currentTarget.setPointerCapture(e.pointerId);
           seek(e.clientX);
         }}
         onPointerMove={(e) => {
+          if (TOUCH) return;
           setHoverX(e.clientX);
           if (e.altKey !== mod && !e.metaKey) setMod(e.altKey);
           if (e.buttons === 1 && !scissors && !lyrDragging.current) seek(e.clientX);
@@ -3690,6 +3818,7 @@ const Timeline: React.FC<{
             </span>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

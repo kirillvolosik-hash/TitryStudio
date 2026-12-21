@@ -3199,3 +3199,144 @@ body:has(.splash) {
   opacity: 0.5;
   cursor: progress;
 }
+
+/* ---------- Сайт: вход по коду ---------- */
+.login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px max(20px, env(safe-area-inset-left));
+  background: var(--grain), var(--aura), radial-gradient(ellipse at 50% 0%, var(--stage) 0%, var(--bg) 70%);
+}
+.loginBox {
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.loginBox .logo { font-size: 26px; }
+.loginBox p { margin: 0; line-height: 1.45; }
+.loginBox input {
+  font-size: 18px; /* меньше 16px — айфон приближает страницу */
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  letter-spacing: 1px;
+}
+.loginBox .primary { padding: 14px; font-size: 16px; border-radius: 14px; }
+
+/* ---------- Дорожка: инструменты пальцем и масштаб ---------- */
+.phoneOnly { display: none !important; }
+.wordsPart { display: grid; gap: 8px; }
+.tlScroll { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.tlScroll > .tlBody { flex: none; min-width: 100%; }
+.tlZoom { display: inline-flex; gap: 4px; margin-left: 10px; flex: none; }
+.tlZoom button { width: 30px; height: 26px; padding: 0; border-radius: 8px; font-size: 16px; line-height: 1; }
+.tlTools { display: flex; gap: 6px; margin: 2px 0 8px; overflow-x: auto; scrollbar-width: none; }
+.tlTools::-webkit-scrollbar { display: none; }
+.tlTools button {
+  flex: 1 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raise);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tlTools button.on { background: var(--grad); color: var(--on); border-color: transparent; }
+html[data-touch] .tlBody { touch-action: pan-x; }
+html[data-touch] .tlBody.lock, html[data-touch] .tlBody.lock * { touch-action: none; }
+html[data-touch] .lyrEdge { width: 16px; }
+html[data-touch] .lyrEdge::after { opacity: 0.6; }
+html[data-touch] .lyrTick { width: 6px; }
+.jobLink { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ---------- Телефон (айфон): ролик сверху, дорожка, панель, вкладки внизу ---------- */
+@media (max-width: 700px) {
+  html, body, #root { height: 100%; overflow: hidden; }
+  .phoneOnly { display: flex !important; }
+  .deskOnly { display: none; }
+  .app {
+    height: 100dvh;
+    min-height: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  header { height: 52px; padding: 0 10px; gap: 6px; }
+  .logo { font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
+  .headRight { gap: 8px; }
+  .themeBtn { font-size: 0; gap: 0; padding: 8px; }
+  .headRight .ghost { display: none; }
+  .headRight .ghost.newEdit { display: inline-flex; padding: 8px 12px; font-size: 13px; }
+  header .export { min-width: 0; padding: 8px 14px; font-size: 14px; }
+  .themeBtn { padding: 6px; }
+  .workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .stage { order: 1; flex: none; padding: 8px 12px 4px; gap: 6px; }
+  .stageBox { flex: none; aspect-ratio: auto; height: min(31dvh, calc(100vw - 24px)); }
+  .app[data-sheet] .stage, .app[data-sheet] .timeline { display: none; }
+  .sheetGrip {
+    position: sticky;
+    top: -14px;
+    z-index: 5;
+    margin: -14px -14px 10px;
+    width: calc(100% + 28px);
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 0 5px;
+    border: 0;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .sheetGrip i { width: 38px; height: 4px; border-radius: 2px; background: var(--line); }
+  .lyrWord { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* акцент слова — снизу поверх панели, ролик сверху остаётся виден */
+  .kwPanel { position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(62px + env(safe-area-inset-bottom)); width: auto; max-height: 46dvh; z-index: 40; }
+  .chips { gap: 6px; }
+  .chips span { font-size: 11.5px; padding: 2px 9px; }
+  .timeline { order: 2; flex: none; height: 196px; padding: 6px 12px 8px; }
+  .tl { gap: 4px; }
+  .tlBar { flex-wrap: nowrap; }
+  .tlHint { font-size: 11.5px; line-height: 1.25; text-align: left; flex: 1; min-width: 0; margin-left: 10px; }
+  .tool {
+    order: 3;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    padding: 14px 14px 20px;
+  }
+  .rail {
+    order: 4;
+    flex: none;
+    flex-direction: row;
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+  .railBtn { flex: 1; flex-direction: row; justify-content: center; gap: 6px; padding: 9px 4px; font-size: 13px; }
+  .railDot { top: 6px; right: 10px; }
+  /* «Стиль» и «Слова» — одна панель, показываем свою половину */
+  .tool[data-view="words"] .block > :not(.lyricsBox) { display: none; }
+  .tool[data-view="words"] .lyricsBox > :not(.wordsPart) { display: none; }
+  .tool[data-view="style"] .wordsPart { display: none; }
+
+  /* поля ввода не мельче 16px — иначе айфон приближает страницу при вводе */
+  input, textarea, select { font-size: 16px !important; }
+  .jobCard { position: fixed; top: auto; bottom: calc(70px + env(safe-area-inset-bottom)); left: 10px; right: 10px; width: auto; z-index: 60; }
+  .modal { padding: 10px; }
+  .modalBox { max-height: 88dvh; overflow-y: auto; padding: 18px 16px; }
+  .field { grid-template-columns: 112px minmax(0, 1fr); }
+  .kbps { min-width: 0; }
+  .kbps input { min-width: 0; }
+}

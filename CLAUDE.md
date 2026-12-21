@@ -27,6 +27,23 @@
 - `remotion/compatFonts.ts` (делает `scripts/gen-compat-fonts.py`) — на Windows шрифтов Мака нет: под их
   именами регистрируются свободные похожие (Inter вместо Helvetica Neue, Montserrat вместо Avenir…).
 
+## Сайт для телефонов (тот же код, режим `TITRY_WEB=1`)
+- Друзья открывают сайт на айфоне; распознавание и рендер — на сервере Кирилла (Docker, `Dockerfile`).
+- `server/web.mjs`: вход по коду (кука с подписью кода), коды — `TITRY_ADMIN` (код Кирилла), `TITRY_CODES`
+  и выданные на странице `/admin` (`server/admin.html`, лежат в `DATA/codes.json`); очередь (1 распознавание,
+  1 рендер), уборка файлов старше 3 дней. Chrome рендера берёт файлы по служебному ключу `?k=`.
+- Окно: `app/main.tsx` спрашивает `/api/me` → экран входа `app/Login.tsx`; `env.web`, `TOUCH` в `app/flavor.ts`.
+  Телефон (≤700px, `@media` в конце `style.css`): ролик сверху, дорожка, панель, вкладки Трек/Стиль/Слова внизу,
+  панель разворачивается («Развернуть»). Пальцем: на дорожке кнопки Листать/Двигать/Резать/Наезд/Акцент
+  вместо Alt/Shift/тройного клика, «−/+» — масштаб; в «Словах» долгое нажатие — ключевое слово
+  (`eatNextClick` — чтобы отпущенный палец не нажал открывшуюся панель). Ролик — «Сохранить в Фото» (`app/Share.tsx`, Web Share).
+- `.github/workflows/web.yml`: образ → проверка целиком с «айфона» (`test/web-e2e.cjs`) → `ghcr.io/kirillvolosik-hash/titrystudio`.
+  Запускается на каждый push в main (кроме *.md). Выпуск программы для Windows от этого не меняется.
+- Сервер: `deploy/cloud-init.yaml` (вставить при создании сервера; Caddy + HTTPS на `<ip>.sslip.io`,
+  `update.sh` раз в 10 минут ставит новый образ, если никто не рендерит). Инструкция — `deploy/README.md`.
+- Проверка локально: `npm run build:ui`, `TITRY_WEB=1 TITRY_CODES=test node server/server.mjs`,
+  `node test/web-e2e.cjs http://127.0.0.1:4400 test phone`.
+
 ## Подвохи (уже наступали)
 - onnxruntime внутри Electron падает (SIGTRAP) со второго прогона, если включён общий запас памяти —
   в сессиях всегда `enableCpuMemArena: false, enableMemPattern: false`.
@@ -35,6 +52,9 @@
 - ffmpeg из Remotion умеет на выходе только wav (pcm_s16le) — не просить f32le/mp4-ремукс.
 - Рендер на Windows: Chrome Headless Shell в `resources/chrome`, компоновщик в `app.asar.unpacked`.
 - Библиотеки Visual C++ кладутся рядом с `TitryStudio.exe` (`vendor/vcredist`), сервер получает этот путь в PATH.
+- Docker: Chrome нужен `shm_size: 1gb`. В облачной сессии Docker собирается только с доверием прокси
+  (копия Dockerfile с сертификатом, `--network host`), а `vendor/chrome` тут — обёртка Playwright, не настоящий файл.
+- Сайт в режиме разработки отдаёт собранный `dist/ui` — после правок окна `npm run build:ui`.
 
 ## Как добавить новый стиль (подстиль «Титров»)
 1. Сделать его в студии (VideoEditor) как обычно: файл в `remotion/`, запись в `TITRY_SUBS`

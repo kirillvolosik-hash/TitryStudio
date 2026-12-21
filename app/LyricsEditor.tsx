@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ALT_KEY } from "./flavor";
+import { ALT_KEY, TOUCH, eatNextClick } from "./flavor";
 import type { PlayerRef } from "@remotion/player";
 import { FPS } from "../remotion/BeatVideo";
 import { Keyword, LyricWord, toLines } from "../remotion/Lyrics";
@@ -86,6 +86,19 @@ export const LyricsEditor: React.FC<{
       onKeyword(k);
     }
   };
+  // Пальцем: долгое нажатие на слово — ключевое (вместо тройного клика)
+  const hold = useRef<{ timer: number; fired: boolean }>({ timer: 0, fired: false });
+  const holdStart = (k: string) => {
+    window.clearTimeout(hold.current.timer);
+    hold.current.fired = false;
+    hold.current.timer = window.setTimeout(() => {
+      hold.current.fired = true;
+      navigator.vibrate?.(15);
+      eatNextClick();
+      onKeyword(k);
+    }, 550);
+  };
+  const holdEnd = () => window.clearTimeout(hold.current.timer);
   const lines = React.useMemo(() => toLines(words), [words]);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -145,10 +158,17 @@ export const LyricsEditor: React.FC<{
           </button>
         )}
       </div>
-      <div className="muted small">
-        Нажми на слово — исправить. На дорожке внизу: тяни строку — сдвинуть, {ALT_KEY} + клик — разрезать (по разрезу — склеить),
-        ⇧ Shift + клик по строке — наезд снизу. Тройной клик по слову (в ролике, тут или на дорожке) — сделать ключевым; ещё раз тройной клик — убрать.
-      </div>
+      {TOUCH ? (
+        <div className="muted small">
+          Нажми на слово — исправить (сотри всё — слово уберётся). Подержи палец на слове — сделать ключевым, ещё раз — убрать.
+          На дорожке кнопки «Двигать», «Резать», «Наезд», «Акцент» меняют, что делает касание строки.
+        </div>
+      ) : (
+        <div className="muted small">
+          Нажми на слово — исправить. На дорожке внизу: тяни строку — сдвинуть, {ALT_KEY} + клик — разрезать (по разрезу — склеить),
+          ⇧ Shift + клик по строке — наезд снизу. Тройной клик по слову (в ролике, тут или на дорожке) — сделать ключевым; ещё раз тройной клик — убрать.
+        </div>
+      )}
       <div className="lyrLines" ref={box}>
         {lines.map((l, i) => (
           <div key={i} data-line={i} className={`lyrLine ${now >= l.from && now < l.to ? "on" : ""}`}>
@@ -185,8 +205,18 @@ export const LyricsEditor: React.FC<{
                     <button
                       key={k}
                       className={`lyrWord ${v !== undefined ? (v ? "fixed" : "gone") : ""} ${w.kw ? "kw" : ""}`}
-                      onPointerDown={() => tap(k)}
-                      onClick={() => start(w)}
+                      onPointerDown={() => {
+                        tap(k);
+                        if (TOUCH) holdStart(k);
+                      }}
+                      onPointerUp={holdEnd}
+                      onPointerCancel={holdEnd}
+                      onPointerLeave={holdEnd}
+                      onContextMenu={(e) => TOUCH && e.preventDefault()}
+                      onClick={() => {
+                        if (hold.current.fired) return void (hold.current.fired = false);
+                        start(w);
+                      }}
                       title={v !== undefined ? `Было: ${w.w}` : "Исправить"}
                     >
                       {v === undefined ? w.w : v || w.w}

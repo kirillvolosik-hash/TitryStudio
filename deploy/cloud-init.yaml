@@ -1,0 +1,54 @@
+#cloud-config
+# Сервер для сайта «Титры». Вставь этот текст целиком в поле «Cloud config» при создании
+# сервера (Ubuntu 24.04). Перед вставкой поменяй ОДНУ строку: TITRY_ADMIN — твой код входа
+# (им же заходишь на страницу /admin, где раздаёшь коды друзьям). Никому его не показывай.
+# Через 5–10 минут сайт откроется по адресу https://<IP-сервера-через-дефисы>.sslip.io
+# (IP 65.21.3.4 → https://65-21-3-4.sslip.io). Новые версии ставятся сами (раз в 10 минут проверка).
+
+write_files:
+  - path: /opt/titry/.env
+    permissions: "0600"
+    content: |
+      TITRY_ADMIN=ЗАМЕНИ-НА-СВОЙ-КОД
+  - path: /opt/titry/compose.yml
+    content: |
+      services:
+        titry:
+          image: ghcr.io/kirillvolosik-hash/titrystudio:latest
+          restart: unless-stopped
+          env_file: .env
+          shm_size: 1gb
+          volumes: ["data:/data"]
+        caddy:
+          image: caddy:2
+          restart: unless-stopped
+          ports: ["80:80", "443:443"]
+          volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+      volumes:
+        data: {}
+        caddy: {}
+  - path: /opt/titry/update.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Новая версия сайта: скачать образ и перезапустить, но не посреди чужого рендера
+      cd /opt/titry || exit 0
+      docker compose pull -q titry >/dev/null 2>&1 || exit 0
+      cid=$(docker compose ps -q titry)
+      [ -n "$cid" ] || { docker compose up -d >/dev/null 2>&1; exit 0; }
+      new=$(docker image inspect -f '{{.Id}}' ghcr.io/kirillvolosik-hash/titrystudio:latest)
+      cur=$(docker inspect -f '{{.Image}}' "$cid")
+      [ "$new" = "$cur" ] && exit 0
+      busy=$(docker compose exec -T titry node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>r.json()).then(j=>console.log(j.busy)).catch(()=>console.log(0))" 2>/dev/null)
+      [ "${busy:-0}" = "0" ] || exit 0
+      docker compose up -d titry >/dev/null 2>&1
+      docker image prune -f >/dev/null 2>&1
+  - path: /etc/cron.d/titry-update
+    content: |
+      */10 * * * * root /opt/titry/update.sh
+
+runcmd:
+  - curl -fsSL https://get.docker.com | sh
+  - IP=$(curl -fsS http://169.254.169.254/hetzner/v1/metadata/public-ipv4 || hostname -I | awk '{print $1}')
+  - printf '%s.sslip.io {\n  encode gzip\n  reverse_proxy titry:8080\n}\n' "$(echo "$IP" | tr . -)" > /opt/titry/Caddyfile
+  - cd /opt/titry && docker compose up -d
