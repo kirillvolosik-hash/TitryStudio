@@ -36,15 +36,14 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Проверка целиком
         run: |
-          docker run -d --name t --shm-size=1g -p 8080:8080 -e TITRY_CODES=ci-test titry-web:test
+          docker run -d --name titry --shm-size=1g -p 8080:8080 -e TITRY_CODES=ci-test titry-web:test
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/api/me && break; sleep 2; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/upload -X POST)" = 401
-          npm i --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
-          E2E_SHOTS=$PWD/e2e-shots node test/web-e2e.cjs http://127.0.0.1:8080 ci-test phone
+          mkdir -p "$RUNNER_TEMP/pw" && (cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i playwright@1.63.0 && npx playwright install --with-deps chromium)
+          PW_MODULE="$RUNNER_TEMP/pw/node_modules/playwright" E2E_SHOTS=$PWD/e2e-shots node test/web-e2e.cjs http://127.0.0.1:8080 ci-test phone
       - name: Журнал сервера
         if: always()
-        run: docker logs t 2>&1 | tail -80
+        run: docker logs titry 2>&1 | tail -80
       - uses: actions/upload-artifact@v4
         if: always()
         with:
