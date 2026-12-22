@@ -14,7 +14,9 @@ import { Grain, Pic, Vignette, bare, clamp01, drift, rnd } from "./subkit";
 // - сквозь буквы проступает тёмная фигура (своё видео/фото из «Клипов» или нарисованный силуэт в капюшоне),
 //   иногда сбоку её огромная размытая тень — двойная экспозиция;
 // - грязный фон (дым, пятна) и еле видное мрачное видео (Gloom.tsx или своё), тряска камеры,
-//   глитч (блоки, расслоение цвета, негатив), (прожжённые дыры убраны 2026-12-22 — Кириллу не зашли),
+//   глитч как в примере (рвутся только полоски фигуры + тонкие красные линии; блоки, расслоение цвета
+//   и негатив поверх дыма Кирилл забраковал 2026-12-22), тряска — рывки вбок на пару пикселей без плавности
+//   (плавная и сильная забракована); прожжённые дыры тоже убраны (2026-12-22),
 //   буквы светятся, края откусаны, иногда слово не в фокусе; зерно и тёмные края.
 // Всё от времени ролика — в mp4 так же, как в предпросмотре.
 
@@ -143,21 +145,17 @@ const BgTex: React.FC<{ W: number; H: number; kind: Kind; seed: number; id: stri
   );
 };
 
-// Глитч: кадр рвётся блоками и полосами вбок, цвет расслаивается (красный вправо, голубой влево)
-const Glitch: React.FC<{ id: string; W: number; k: number; seed: number; split: number }> = ({ id, W, k, seed, split }) => (
+// Глитч как в референсе: рвётся только фигура — тонкие полоски головы и плеч сползают вбок
+// (фон, дым и буквы не трогаем); сверху — несколько тонких красных линий через кадр
+const Slices: React.FC<{ id: string; W: number; H: number; k: number; seed: number }> = ({ id, W, H, k, seed }) => (
   <svg width={0} height={0} style={{ position: "absolute" }} aria-hidden>
-    <filter id={id} x="-10%" y="0" width="120%" height="100%" colorInterpolationFilters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.045" numOctaves={1} seed={seed} result="n" />
+    <filter id={id} x="-30%" y="0" width="160%" height="100%" colorInterpolationFilters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency={`0.00001 ${(1 / (H * 0.04)).toFixed(4)}`} numOctaves={1} seed={seed} result="n" />
       <feComponentTransfer in="n" result="bands">
-        <feFuncR type="discrete" tableValues="0.5 0.5 0.05 0.5 0.5 0.95 0.5 0.3 0.5 0.5 0.8 0.5 0.15 0.5" />
+        <feFuncR type="discrete" tableValues="0.5 0.5 0.5 0.15 0.5 0.5 0.9 0.5 0.5 0.5 0.3 0.5 0.5 0.8 0.5 0.5 0.05 0.5 0.5 0.65" />
       </feComponentTransfer>
       <feColorMatrix in="bands" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0  0 0 0 0 1" result="d" />
-      <feDisplacementMap in="SourceGraphic" in2="d" scale={(W * 0.1 * k).toFixed(1)} xChannelSelector="R" yChannelSelector="G" result="torn" />
-      <feColorMatrix in="torn" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
-      <feOffset in="r" dx={split.toFixed(1)} dy="0" result="r2" />
-      <feColorMatrix in="torn" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="gb" />
-      <feOffset in="gb" dx={(-split).toFixed(1)} dy="0" result="gb2" />
-      <feComposite in="r2" in2="gb2" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" />
+      <feDisplacementMap in="SourceGraphic" in2="d" scale={(W * 0.11 * k).toFixed(1)} xChannelSelector="R" yChannelSelector="G" />
     </filter>
   </svg>
 );
@@ -320,33 +318,26 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const double = !off.has("double") && r("d") < 0.4; // огромная размытая тень сбоку
   const dside = r("ds") < 0.5 ? -1 : 1;
 
-  // тряска: толчок на склейке + мелкая дрожь камеры всё время
+  // тряска как в референсе: кадр почти стоит и рывками прыгает вбок на 0,2–0,6% ширины,
+  // держится 2–4 кадра (без плавности и поворота); на части склеек — короткий толчок посильнее
   let sx = 0;
   let sy = 0;
-  let sr = 0;
   if (!off.has("shake")) {
-    const j = r("j") < 0.65 ? Math.exp(-a / 0.07) : 0;
-    const ang = r("ja") * Math.PI * 2;
-    sx = Math.cos(ang) * W * 0.014 * j + W * 0.0035 * (Math.sin(t * 23.1) + 0.6 * Math.sin(t * 37.7 + 1));
-    sy = Math.sin(ang) * H * 0.02 * j + H * 0.004 * (Math.sin(t * 19.3 + 2) + 0.5 * Math.sin(t * 41.9));
-    sr = (r("jr") - 0.5) * 1.6 * j + 0.25 * Math.sin(t * 13.7);
+    const hold = 2 + Math.floor(rnd(`sil-shh${Math.floor(frame / 6)}`) * 3);
+    const step = Math.floor(frame / hold);
+    const q = (k: string) => rnd(`sil-sh${hold}-${step}${k}`);
+    if (q("on") < 0.5) sx = (q("x") < 0.5 ? -1 : 1) * W * (0.002 + q("a") * 0.004);
+    if (q("y") < 0.15) sy = (q("yy") - 0.5) * H * 0.004;
+    if (r("j") < 0.3 && a < 2 / fps) sx += (r("jx") < 0.5 ? -1 : 1) * W * 0.008;
   }
 
-  // глитч: на части склеек первые кадры + редкие короткие сбои посреди склейки
+  // глитч: на части склеек первые ~0,25 с + редкие короткие сбои посреди склейки; полоски меняются каждые 2 кадра
   const gOn = !off.has("glitch");
-  const gCut = gOn && r("g") < 0.28 ? clamp01(1 - a / 0.2) : 0;
-  const gMicro = gOn && rnd(`sil-mg${Math.floor(frame / 2)}`) < 0.035 ? 0.45 : 0;
+  const gCut = gOn && r("g") < 0.3 && a < 0.25 ? 1 : 0;
+  const gMicro = gOn && rnd(`sil-mg${Math.floor(frame / 3)}`) < 0.03 ? 0.7 : 0;
   const gk = Math.max(gCut, gMicro);
-  const glitchId = "sil-glitch";
-  const invert = gk > 0.6 && r("inv") < 0.35 && a < 1.5 / fps; // кадр в негатив
-  const blocks =
-    gk > 0.25
-      ? Array.from({ length: 5 }, (_, j) => {
-          const q = (k: string) => rnd(`sil-bk${frame}${j}${k}`);
-          return { x: q("x") * W, y: q("y") * H, w: W * (0.08 + q("w") * 0.35), h: H * (0.015 + q("h") * 0.07), c: ["#00e5ff", "#ff1f3d", "#ffffff", "#2b2b2b"][Math.floor(q("c") * 4)] };
-        })
-      : [];
-  const lines = gk > 0 ? [0, 1, 2, 3].map((j) => ({ y: rnd(`sil-ln${frame}${j}`), red: rnd(`sil-lr${frame}${j}`) < 0.5 })) : [];
+  const sliceId = "sil-slices";
+  const lines = gk > 0 && rnd(`sil-lnon${Math.floor(frame / 2)}`) < 0.75 ? Array.from({ length: 3 + Math.floor(rnd(`sil-lnn${Math.floor(frame / 2)}`) * 2) }, (_, j) => 0.3 + rnd(`sil-ln${Math.floor(frame / 2)}${j}`) * 0.45) : [];
 
   const flick = 1 + 0.06 * (rnd(`sil-fl${Math.floor(frame / 2)}`) - 0.5);
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
@@ -354,13 +345,8 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const gloomOp = sc.kind === "dark" ? 0.34 : sc.kind === "paper" ? 0.26 : 0.24;
   return (
     <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
-      {gk > 0 && <Glitch id={glitchId} W={W} k={gk} seed={frame % 60} split={W * 0.012 * gk} />}
-      <AbsoluteFill
-        style={{
-          filter: `${gk > 0 ? `url(#${glitchId}) ` : ""}brightness(${flick.toFixed(3)})${invert ? " invert(1)" : ""}`,
-          transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) rotate(${sr.toFixed(3)}deg) scale(1.05)`,
-        }}
-      >
+      {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
+      <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(1.02)` }}>
         {/* фон: неровный свет и грязь, своя на каждой склейке */}
         <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${40 + 20 * r("lx")}% ${35 + 20 * r("ly")}%, ${sc.bg} 0%, ${sc.bg} 22%, ${sc.bg2} 110%)` }} />
         <BgTex W={W} H={H} kind={sc.kind} seed={Math.floor(r("t") * 500)} id={`sil-tex-${si}`} shift={-a * W * 0.01} />
@@ -412,18 +398,18 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
         {!off.has("figure") && (
           <AbsoluteFill style={{ mixBlendMode: "multiply", opacity: 0.9, translate: `${fx.toFixed(1)}px ${fy.toFixed(1)}px`, scale: fz.toFixed(4) }}>
             <Figure p={pic} W={W} H={H} id="sil-fig" />
+            {/* глитч: та же фигура, полоски головы и плеч сползают вбок (только эта полоса кадра) */}
+            {gk > 0 && (
+              <AbsoluteFill style={{ filter: `url(#${sliceId})`, clipPath: "inset(12% 0 38% 0)" }}>
+                <Figure p={pic} W={W} H={H} id="sil-fig-g" />
+              </AbsoluteFill>
+            )}
           </AbsoluteFill>
         )}
-        {blocks.map((b, j) => (
-          <div key={j} style={{ position: "absolute", left: b.x, top: b.y, width: b.w, height: b.h, background: b.c, mixBlendMode: "difference", opacity: 0.85 }} />
+        {lines.map((y, j) => (
+          <div key={j} style={{ position: "absolute", left: 0, right: 0, top: y * H, height: Math.max(1.5, H * 0.004), background: "rgba(185,28,40,0.55)" }} />
         ))}
       </AbsoluteFill>
-      {gk > 0 && (
-        <AbsoluteFill style={{ background: "repeating-linear-gradient(0deg, rgba(0,0,0,0.4) 0px, rgba(0,0,0,0.4) 2px, transparent 2px, transparent 4px)", opacity: gk }} />
-      )}
-      {lines.map((l, j) => (
-        <div key={j} style={{ position: "absolute", left: 0, right: 0, top: l.y * H, height: Math.max(1, H * 0.003), background: l.red ? "rgba(255,40,60,0.8)" : "rgba(120,240,255,0.6)" }} />
-      ))}
       <Grain W={W} H={H} frame={frame} opacity={0.28} freq={0.8} id="sil-grain" />
       <Vignette k={0.7} />
       {dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
