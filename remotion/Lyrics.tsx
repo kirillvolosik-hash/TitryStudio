@@ -5,6 +5,7 @@ import { MeltWord } from "./Melt";
 import { GlassLayer } from "./Glass";
 import wildHoneyTtf from "./assets/wild-honey.ttf";
 import aliceInChainsTtf from "./assets/alice-in-chains.ttf";
+import oswaldTtf from "./assets/oswald.ttf";
 import { COMPAT_FONTS } from "./compatFonts";
 import type { CamKey, FxBlock, LineDir } from "./director";
 
@@ -90,6 +91,7 @@ export const LYRIC_FONTS: LyricFont[] = [
   { key: "snell", label: "Прописной", family: "'Snell Roundhand', 'Apple Chancery', cursive", weight: 400 },
   { key: "wild-honey", label: "Wild Honey", family: "'KX Wild Honey', 'Helvetica Neue', sans-serif", weight: 400 },
   { key: "alice-in-chains", label: "Alice in Chains", family: "'KX Alice in Chains', 'Helvetica Neue', sans-serif", weight: 400 },
+  { key: "oswald", label: "Oswald узкий", family: "'KX Oswald', Impact, sans-serif", weight: 700, caps: true },
 ];
 export const lyricFont = (key?: string): LyricFont => LYRIC_FONTS.find((f) => f.key === key) ?? LYRIC_FONTS[0];
 
@@ -463,16 +465,17 @@ export const textWidth = (text: string, f: { family: string; weight: number; ita
 // Свои шрифты (скачаны Кириллом с fonts.uprock.ru, русские буквы есть; нет только «» — … — их рисует запасной).
 // Грузим в документ сами. Пока файл не загрузился, слова меряются запасным шрифтом — поэтому после
 // загрузки сбрасываем мерки и перерисовываем ролик; рендер ждёт загрузки (delayRender).
-const OWN_FONTS: [string, string][] = [
+const OWN_FONTS: [string, string, FontFaceDescriptors?][] = [
   ["KX Wild Honey", wildHoneyTtf],
   ["KX Alice in Chains", aliceInChainsTtf],
+  ["KX Oswald", oswaldTtf, { weight: "200 700" }], // переменная толщина; Oswald (Google Fonts, лицензия OFL — assets/oswald-OFL.txt): узкий жирный, для «Силуэта»
 ];
 const fontListeners = new Set<() => void>();
 if (typeof document !== "undefined") {
   const rendering = getRemotionEnvironment().isRendering;
   // свои шрифты + (не на Маке) замены шрифтов Мака открытыми — см. compatFonts.ts
   const all: [string, string, FontFaceDescriptors, string][] = [
-    ...OWN_FONTS.map(([name, url]): [string, string, FontFaceDescriptors, string] => [name, url, {}, "truetype"]),
+    ...OWN_FONTS.map(([name, url, d]): [string, string, FontFaceDescriptors, string] => [name, url, d ?? {}, "truetype"]),
     ...COMPAT_FONTS.map((f): [string, string, FontFaceDescriptors, string] => [
       f.family,
       f.url,

@@ -788,9 +788,9 @@ export const App: React.FC = () => {
       const [x] = await fetchAuto(1, clips.flatMap((c) => (c.auto ? [c.auto] : [])));
       if (x) setClips((cs) => cs.map((c) => (c.url === url ? x : c)));
     });
-  // Свои картинки Кирилла в «Психее» — тоже вырезаем статую из фона (один раз на картинку)
+  // Свои картинки Кирилла в «Психее» и «Силуэте» — вырезаем фигуру из фона (один раз на картинку)
   useEffect(() => {
-    if (!lyricsMode || s.lyricsSub !== "psyche") return;
+    if (!lyricsMode || (s.lyricsSub !== "psyche" && !s.lyricsSub.startsWith("silhouette"))) return;
     const todo = clips.filter((c) => c.kind === "image" && c.cut === undefined);
     if (!todo.length) return;
     let gone = false;

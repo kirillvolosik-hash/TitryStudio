@@ -104,6 +104,9 @@ const OBJECTS: Partial<Settings> = { ...SUB_BASE, lyricsSub: "objects", format: 
 const PECHAT: Partial<Settings> = { ...SUB_BASE, lyricsSub: "pechat", format: "1:1", lyricsFadeIn: 0, lyricsFadeOut: 0.5 };
 // «Экран» (@s.o_.l): экран плеера в тёмной комнате, жирный блок слов (Ipod.tsx)
 const IPOD: Partial<Settings> = { ...SUB_BASE, lyricsSub: "ipod", format: "9:16", lyricsFadeIn: 0.5, lyricsFadeOut: 1 };
+// «Силуэт» (@belery_official): одно огромное рваное слово на весь кадр, чёрный/бумага/красный,
+// сквозь буквы — тёмная фигура (своё видео/фото или нарисованный силуэт в капюшоне) (Silhouette.tsx)
+const SILHOUETTE: Partial<Settings> = { ...SUB_BASE, lyricsSub: "silhouette", format: "16:9", lyricsFadeIn: 0.3, lyricsFadeOut: 0.8 };
 
 // Что студия просит скинуть для стиля (по порядку на экране)
 export type Need = "track" | "videos" | "introText" | "plate" | "lyricsText" | "bgPics" | "cover";
@@ -167,6 +170,20 @@ const ALL_TITRY_SUBS: EditStyle[] = [
     tagline: "Экран плеера в темноте, жирные слова плотным блоком",
     needs: ["track", "lyricsText"],
     preset: { ...TITRY, ...IPOD },
+  },
+  {
+    id: "silhouette",
+    name: "Силуэт",
+    tagline: "Одно огромное рваное слово на весь кадр, сквозь буквы — тёмная фигура",
+    needs: ["track", "lyricsText", "bgPics"],
+    preset: { ...TITRY, ...SILHOUETTE },
+  },
+  {
+    id: "silhouette-pass",
+    name: "Силуэт: проход",
+    tagline: "То же, а через кадр проходит огромный стробящий силуэт",
+    needs: ["track", "lyricsText", "bgPics"],
+    preset: { ...TITRY, ...SILHOUETTE, lyricsSub: "silhouette-pass" },
   },
 ];
 

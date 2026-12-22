@@ -66,6 +66,12 @@
 - Окно: панели `app/DirectorPanels.tsx`; данные — в `LyricLayout` (`dir`, `fx`, `cam`, секунды трека), выключатели — `Settings.lyricsOff`.
 - При копировании из VideoEditor не затирать эти правки (Lyrics.tsx, BeatVideo.tsx, подстили с `useOff`, App.tsx).
 
+## «Силуэт» и «Силуэт: проход» (1.2.0)
+- `remotion/Silhouette.tsx` (+ мрачные сцены фоном `remotion/Gloom.tsx`), шрифт Oswald (`remotion/assets/oswald.ttf`, OFL).
+  Склейки по слогам (`buildShots`), цвета склеек (`SCHEMES`/`WEIGHTS`), фигура (свои фото/видео или `Hood`), тряска, глитч (`Glitch`).
+  «Проход» — `SilhouettePassVideo` (`passAt`, стробит кусками по 2 кадра). Есть и в студии VideoEditor (там без выключателей).
+- Прожжённые дыры Кирилл забраковал — не возвращать.
+
 ## Как добавить новый стиль (подстиль «Титров»)
 1. Сделать его в студии (VideoEditor) как обычно: файл в `remotion/`, запись в `TITRY_SUBS`
    (`app/editStyles.ts`), ветка по `lyricsSub`.

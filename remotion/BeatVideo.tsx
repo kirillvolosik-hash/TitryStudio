@@ -21,6 +21,7 @@ import { PanelVideo } from "./Panel";
 import { NostalgiaVideo } from "./Nostalgia";
 import { ObjectsVideo } from "./Objects";
 import { PechatVideo } from "./Pechat";
+import { SilhouettePassVideo, SilhouetteVideo } from "./Silhouette";
 import { IpodVideo } from "./Ipod";
 import { RatingProps, RatingVideo } from "./Rating";
 import { AngelVideo } from "./Angel";
@@ -223,6 +224,8 @@ const SUB_VIDEOS: Record<string, SubVideo> = {
   objects: ObjectsVideo,
   pechat: PechatVideo,
   ipod: IpodVideo,
+  silhouette: SilhouetteVideo,
+  "silhouette-pass": SilhouettePassVideo,
 };
 
 // Стиль «Титры» — отдельный ролик (текст вокала на фоне), остальные стили — эдит из клипов

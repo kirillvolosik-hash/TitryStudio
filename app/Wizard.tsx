@@ -115,6 +115,7 @@ export const Wizard: React.FC<Props> = (p) => {
   const needs: Need[] = style?.needs ?? [];
   const haveTrack = !!p.trackName;
   const haveClips = p.clipNames.length > 0;
+  const ownFigure = !!style?.preset.lyricsSub?.startsWith("silhouette"); // «Силуэт»: картинки сами не ищем — фигура своя или нарисованная
   const dancesBusy = p.dances.status === "working";
   const ready = (!needs.includes("track") || haveTrack) && (!needs.includes("videos") || haveClips) && !p.uploading && !dancesBusy;
 
@@ -218,6 +219,8 @@ export const Wizard: React.FC<Props> = (p) => {
                 <small>
                   {needs.includes("videos")
                     ? "или нажми, чтобы выбрать. Можно всё сразу: сам разберусь, что есть что."
+                    : ownFigure
+                      ? "или нажми, чтобы выбрать. Можно добавить своё видео или фото человека — он проступит сквозь буквы."
                     : needs.includes("bgPics")
                       ? "или нажми, чтобы выбрать. Картинки для фона найду сам."
                     : "или нажми, чтобы выбрать. Кусок трека потом можно выбрать на волне."}
@@ -264,11 +267,15 @@ export const Wizard: React.FC<Props> = (p) => {
               {needs.includes("bgPics") && (
                 <Row
                   state="done"
-                  title={haveClips ? `Картинки для фона: ${p.clipNames.length}` : "Картинки для фона — подберу сам"}
+                  title={
+                    haveClips ? `${ownFigure ? "Фигура" : "Картинки для фона"}: ${p.clipNames.length}` : ownFigure ? "Фигура — нарисую силуэт в капюшоне" : "Картинки для фона — подберу сам"
+                  }
                   hint={
                     haveClips
                       ? p.clipNames.slice(0, 3).join(" · ") + (p.clipNames.length > 3 ? " …" : "")
-                      : "Найду статуи, ангелов, ноты в свободном архиве Wikimedia. Свои можешь скинуть — поставлю их первыми"
+                      : ownFigure
+                        ? "Скинь своё видео или фото человека (лучше на светлом фоне) — он тёмным силуэтом проступит сквозь буквы"
+                        : "Найду статуи, ангелов, ноты в свободном архиве Wikimedia. Свои можешь скинуть — поставлю их первыми"
                   }
                 />
               )}
