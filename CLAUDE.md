@@ -95,3 +95,8 @@
 - `npm ci`; whisper.cpp собрать в `vendor/whisper` (cmake `-DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DBUILD_SHARED_LIBS=ON`).
 - Браузер: `node scripts/fetch-chrome.mjs` (если remotion.media недоступен — ссылка на Chrome Headless Shell из Playwright в `vendor/chrome`).
 - `npm run dev` — сервер с окном на http://127.0.0.1:4400 (данные в `.data/`).
+
+## Открыто (2026-12-22)
+- Выпуск 1.2.0 вышел только для Windows: сборке Мака GitHub два раза не дал машину (отмена через 15 минут, 0 шагов).
+  Мак-версия соберётся при следующем выпуске; раньше — перезапустить задачу `mac` и выложить файлы в выпуск v1.2.0.
+- Не сделано: сайт для айфонов на сервере (Кирилл ещё не арендовал сервер, `deploy/README.md`).
