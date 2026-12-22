@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, Easing, Img, interpolate, random } from "remotion";
 import { Video } from "@remotion/media";
 import { BgPic, EARLY, Line, LyricWord } from "./Lyrics";
+import { useOff } from "./director";
 
 // Общие детали для подстилей «Титров» по референсам (Panel, Nostalgia, Objects, Pechat, Ipod):
 // фото/видео фона, камера «с рук», зерно, VHS, появление слов и букв во времени.
@@ -41,7 +42,8 @@ export const Grain: React.FC<{ W: number; H: number; frame: number; opacity?: nu
   opacity = 0.12,
   freq = 0.9,
   id,
-}) => (
+}) =>
+  useOff().has("grain") ? null : (
   <svg width={W} height={H} style={{ position: "absolute", inset: 0, opacity, mixBlendMode: "overlay", pointerEvents: "none" }}>
     <filter id={id}>
       <feTurbulence type="fractalNoise" baseFrequency={freq} numOctaves={2} seed={frame % 97} />
@@ -52,7 +54,8 @@ export const Grain: React.FC<{ W: number; H: number; frame: number; opacity?: nu
 );
 
 // Виньетка
-export const Vignette: React.FC<{ k?: number; color?: string }> = ({ k = 0.6, color = "0,0,0" }) => (
+export const Vignette: React.FC<{ k?: number; color?: string }> = ({ k = 0.6, color = "0,0,0" }) =>
+  useOff().has("vignette") ? null : (
   <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(${color},${k}) 100%)`, pointerEvents: "none" }} />
 );
 

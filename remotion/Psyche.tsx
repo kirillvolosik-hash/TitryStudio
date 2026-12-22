@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, Easing, Img, interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { Video } from "@remotion/media";
 import { BgPic, EARLY, Line, LyricWord, LyricsAudio, LyricsProps, beatPos, fadeDark, textWidth, toLines, useOwnFonts } from "./Lyrics";
+import { useOff } from "./director";
 
 // Подстиль «Титров» — «Психея» (референс TikTok @h1vjesus, media/substyles/1).
 // Фон — синий коллаж из картинок Кирилла (вкладка «Клипы»): главная картинка справа,
@@ -109,10 +110,10 @@ const greedyRows = (ws: number[], gap: number, lim: number) => {
   return rows;
 };
 
-const layoutLine = (l: Line, idx: number, W: number, H: number, size: number): Lay => {
+const layoutLine = (l: Line, idx: number, W: number, H: number, size: number, noCipher = false): Lay => {
   const seed = `psy${idx}|${l.words[0]?.k ?? l.words[0]?.w ?? ""}`;
   const lv = random(`${seed}lv`);
-  const level = lv < 0.45 ? 0 : lv < 0.8 ? 0.2 : 0.35;
+  const level = noCipher ? 0 : lv < 0.45 ? 0 : lv < 0.8 ? 0.2 : 0.35;
   const stack = l.words.some((w, i) => i > 0 && norm(w.w) !== "" && norm(w.w) === norm(l.words[i - 1].w));
   // фразы внутри строки: запятая/тире или пауза в пении — новый ряд; у повторов каждое слово — свой ряд
   const phrases: number[][] = [];
@@ -305,6 +306,7 @@ const Typed: React.FC<{ w: LyricWord; glyphs: string[]; t: number; frame: number
   gi,
   color,
 }) => {
+  const noCipher = useOff().has("cipher");
   const a = t - (w.s - EARLY);
   const n = glyphs.length;
   const D = Math.min(0.4, n * 0.05, Math.max(n * 0.022, (w.e - w.s) * 0.5));
@@ -315,7 +317,7 @@ const Typed: React.FC<{ w: LyricWord; glyphs: string[]; t: number; frame: number
       {glyphs.map((g, i) => {
         const age = a - i * dt;
         if (age < 0) return null;
-        const shown = age < SCRAMBLE && isLetter(g) ? scrambleGlyph(g, `${seed}${i}`, Math.floor(frame / 2)) : g;
+        const shown = age < SCRAMBLE && isLetter(g) && !noCipher ? scrambleGlyph(g, `${seed}${i}`, Math.floor(frame / 2)) : g;
         const ph = ph0 + (gi + i) * 0.8;
         const ty = 0.045 * Math.sin(t * 2.3 + ph);
         const sy = 1 + 0.12 * Math.sin(t * 1.6 + ph * 0.7 + 1.1);
@@ -760,7 +762,9 @@ export const PsycheVideo: React.FC<{
   const c = tintOf(lyrics.tint);
   const lines = React.useMemo(() => toLines(lyrics.words), [lyrics.words]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const lays = React.useMemo(() => lines.map((l, i) => layoutLine(l, i, W, H, size)), [lines, W, H, size, fontsVer]);
+  const off = useOff();
+  const noCipher = off.has("cipher");
+  const lays = React.useMemo(() => lines.map((l, i) => layoutLine(l, i, W, H, size, noCipher)), [lines, W, H, size, fontsVer, noCipher]);
   const pics = lyrics.pics ?? [];
 
   // Всё в такт: фон меняется на каждой половине доли (без битов — 5 раз в секунду),
@@ -771,7 +775,7 @@ export const PsycheVideo: React.FC<{
   const kick = beats.length > 1 && bp >= 0 ? Math.exp(-beatFrac * 7) : 0;
   const r = (k: string) => random(`psyl${k}${step}`);
   // яркость кадра скачет: тёмный насыщенный ↔ засвеченный туманом; на доле — ярче
-  const bright = Math.min(1, r("b") * 0.85 + 0.3 * kick);
+  const bright = off.has("flicker") ? 0.45 : Math.min(1, r("b") * 0.85 + 0.3 * kick);
   const level = 0.82 + 0.4 * bright + 0.12 * kick;
 
   let lastIdx = -1;
@@ -786,21 +790,21 @@ export const PsycheVideo: React.FC<{
   // Последнее слово ролика — гигантское (если в нём хотя бы 2 буквы)
   const inRoll = lyrics.words.filter((w) => w.s < duration);
   const last = inRoll[inRoll.length - 1];
-  const giant = !!last && clean(last.w, true).replace(/[^\p{L}\p{N}]/gu, "").length >= 2 && t >= last.s - EARLY;
+  const giant = !off.has("giant") && !!last && clean(last.w, true).replace(/[^\p{L}\p{N}]/gu, "").length >= 2 && t >= last.s - EARLY;
 
   // Кусок картинки рассыпается в пиксели — в сильные места: на смене строки (через раз)
   // и изредка в конце такта из 4 долей
   const atLine = !!line && t - line.from < 0.3 && random(`psypxl${idx}`) < 0.5;
   const bar = Math.floor(bp / 4);
   const atBar = beats.length > 1 && bp % 4 > 3.5 && random(`psypxb${bar}`) < 0.25;
-  const burst = atLine || atBar;
+  const burst = (atLine || atBar) && !off.has("pixels");
   const bk = atLine ? `l${idx}` : `b${bar}`;
   const bx = W * (0.3 + 0.3 * random(`psypr${bk}x`));
   const by = H * (0.04 + 0.32 * random(`psypr${bk}y`));
   const bw = W * (0.36 + 0.2 * random(`psypr${bk}w`));
   const bh = H * (0.4 + 0.25 * random(`psypr${bk}h`));
 
-  const cam = camAt(t, W, H);
+  const cam = off.has("hand") ? { x: 0, y: 0 } : camAt(t, W, H);
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
   const scene = <Scene pics={pics} hero={hero} step={step} heroAge={heroAge} W={W} H={H} bright={bright} cam={cam} c={c} />;
 

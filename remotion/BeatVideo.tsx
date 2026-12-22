@@ -14,7 +14,8 @@ import { NowPlaying, PlateProps } from "./NowPlaying";
 import { Track, trackAt } from "./follow";
 import { IntroGlitch, IntroStyle, IntroTitle, introFlashAt, introFlashes } from "./Intro";
 import { DEFAULT_INTRO_STYLE, fontByKey } from "./fonts";
-import { LyricsProps, LyricsVideo } from "./Lyrics";
+import { LyricsProps, LyricsVideo, orderWords } from "./Lyrics";
+import { Directed } from "./director";
 import { PsycheVideo } from "./Psyche";
 import { PanelVideo } from "./Panel";
 import { NostalgiaVideo } from "./Nostalgia";
@@ -231,8 +232,22 @@ export const BeatVideo: React.FC<BeatVideoProps> = (p) => {
     return <V r={p.rating} duration={p.duration} audioSrc={p.audioSrc} audioStart={p.audioStart} />;
   }
   if (!p.lyrics) return <EditVideo {...p} />;
-  const Sub = SUB_VIDEOS[p.lyrics.sub ?? ""] ?? LyricsVideo;
-  return <Sub lyrics={p.lyrics} duration={p.duration} audioSrc={p.audioSrc} audioStart={p.audioStart} beats={p.beats} />;
+  return <LyricsDirected {...p} lyrics={p.lyrics} />;
+};
+
+// «Титры» + режиссура руками: порядок слов, эффекты, камера, выключатели (director.tsx)
+const LyricsDirected: React.FC<BeatVideoProps & { lyrics: LyricsProps }> = (p) => {
+  const L = p.lyrics;
+  const words = React.useMemo(() => orderWords(L.words, L.dirs), [L.words, L.dirs]);
+  const lyrics = React.useMemo(() => ({ ...L, words }), [L, words]);
+  const Sub = SUB_VIDEOS[L.sub ?? ""] ?? LyricsVideo;
+  const el = <Sub lyrics={lyrics} duration={p.duration} audioSrc={p.audioSrc} audioStart={p.audioStart} beats={p.beats} />;
+  if (!L.fx?.length && !L.cam?.length && !L.off?.length) return el;
+  return (
+    <Directed fx={L.fx} cam={L.cam} off={L.off} noRotate={(L.glass ?? 0) > 0 && !L.sub}>
+      {el}
+    </Directed>
+  );
 };
 
 const EditVideo: React.FC<BeatVideoProps> = ({

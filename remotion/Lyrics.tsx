@@ -6,6 +6,7 @@ import { GlassLayer } from "./Glass";
 import wildHoneyTtf from "./assets/wild-honey.ttf";
 import aliceInChainsTtf from "./assets/alice-in-chains.ttf";
 import { COMPAT_FONTS } from "./compatFonts";
+import type { CamKey, FxBlock, LineDir } from "./director";
 
 // Стиль «Титры»: текст вокала на экране ровно тогда, когда его поют.
 // Белый фон, чёрный текст по центру. Текст идёт строками песни: слова строки
@@ -24,6 +25,8 @@ export type LyricWord = {
   slide?: boolean; // (у первого слова строки) строка наезжает снизу — включено Shift+кликом
   fixed?: boolean; // начало строки поставлено руками (ножницами) — строку больше не делим сами
   end?: number; // (у первого слова строки) строка гаснет в это время, поставлено руками
+  dir?: LineDir; // (у первого слова строки) режиссура строки руками: место, размер, наклон, анимация, фон
+  lt?: boolean; // строка печатается по буквам (порядок «По буквам»): s/e слова — время его первой и последней буквы
 };
 // Картинка или видео для фона подстиля
 export type BgPic = {
@@ -57,6 +60,10 @@ export type LyricsProps = {
   place?: string; // "grow" — строка растёт из центра; "fixed" — слова сразу на своих местах, ряды слева
   bg?: string;
   ink?: string;
+  dirs?: Record<string, LineDir>; // режиссура строк: ключ первого слова строки → настройки (director.tsx)
+  fx?: FxBlock[]; // эффекты на дорожке (секунды ролика)
+  cam?: CamKey[]; // точки камеры (секунды ролика)
+  off?: string[]; // выключенные части подстиля (OFF_PARTS)
 };
 
 // Шрифты для текста. Системные шрифты macOS с русскими буквами (рендер идёт в браузере
@@ -131,10 +138,65 @@ export const toLines = (words: LyricWord[]): Line[] => {
   // Разрезанное и склеенное руками больше не делим — строка такая, как Кирилл её собрал
   const lines: Line[] = phrases
     .flatMap((ws) => (ws[0].fixed || ws.some((w) => w.nobr) ? [ws] : split(ws)))
-    .map((ws) => ({ words: ws, from: ws[0].s - EARLY, to: ws[0].end ?? ws[ws.length - 1].e + HOLD }));
+    // начало — самое раннее слово, конец — самое позднее (порядок «С конца» и «Свой» переставляет время слов)
+    .map((ws) => ({
+      words: ws,
+      from: Math.min(...ws.map((w) => w.s)) - EARLY,
+      to: ws[0].end ?? Math.max(...ws.map((w) => w.e)) + HOLD,
+    }));
   // Строка уходит не позже, чем начинается следующая
   for (let i = 0; i + 1 < lines.length; i++) lines[i].to = Math.min(lines[i].to, lines[i + 1].from);
   return lines;
+};
+
+// Режиссура строк: строки «замораживаются» как есть (дальше их не делим и не склеиваем),
+// у первого слова — настройки строки, а время слов переставляется под выбранный порядок
+export const orderWords = (words: LyricWord[], dirs?: Record<string, LineDir>): LyricWord[] => {
+  if (!dirs || !Object.keys(dirs).length) return words;
+  const out: LyricWord[] = [];
+  for (const l of toLines(words)) {
+    const ws: LyricWord[] = l.words.map((w, i) =>
+      i === 0 ? { ...w, br: true, nobr: undefined, fixed: true } : { ...w, br: undefined, nobr: true, fixed: undefined },
+    );
+    const d = l.words[0].k ? dirs[l.words[0].k] : undefined;
+    if (d) ws[0].dir = d;
+    const ord = d?.order ?? "sung";
+    if (ws.length > 1 && ord !== "sung") {
+      if (ws[0].end === undefined) ws[0].end = l.to; // строка гаснет, как раньше
+      const slots = ws.map((w) => w.s).sort((a, b) => a - b);
+      if (ord === "all") for (const w of ws) [w.s, w.e] = [slots[0], slots[0] + (w.e - w.s)];
+      else if (ord === "letters") {
+        const n = ws.reduce((m, w) => m + [...w.w].length + 1, -1);
+        const span = Math.max(...l.words.map((w) => w.e)) - slots[0];
+        const step = Math.min(0.12, Math.max(0.025, span / Math.max(1, n)));
+        let at = slots[0];
+        for (const w of ws) {
+          const len = [...w.w].length;
+          [w.s, w.e, w.lt] = [at, at + len * step, true];
+          at += (len + 1) * step;
+        }
+      } else {
+        const seq = ord === "custom" ? (d?.seq ?? []) : [];
+        const rank =
+          ord === "reverse"
+            ? ws.map((_, i) => ws.length - 1 - i)
+            : (() => {
+                const order = [...seq.map((k) => ws.findIndex((w) => w.k === k)).filter((i) => i >= 0)];
+                ws.forEach((_, i) => !order.includes(i) && order.push(i));
+                const r: number[] = [];
+                order.forEach((wi, j) => (r[wi] = j));
+                return r;
+              })();
+        ws.forEach((w, i) => {
+          const len = w.e - w.s;
+          w.s = slots[rank[i]];
+          w.e = w.s + len;
+        });
+      }
+    }
+    out.push(...ws);
+  }
+  return out;
 };
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -527,7 +589,7 @@ type WordProps = {
 const Word: React.FC<WordProps> = (props) => {
   const { w, t, anim, fs, lineFont, ghost, smear = 0 } = props;
   let el = <WordInner {...props} />;
-  if ((w.kw?.anim || anim) === "emerge")
+  if (!w.lt && (w.kw?.anim || anim) === "emerge")
     el = (
       <Emerge
         a={t - (w.s - EARLY)}
@@ -559,7 +621,7 @@ const WordInner: React.FC<WordProps> = ({ w, t, out, anim: lineAnim, fs, lineFon
   const a = t - (w.s - EARLY);
   const k = ghost ? undefined : w.k; // у копии для эха нет метки — по ней не кликают
   const kw = w.kw;
-  const anim = kw?.anim || lineAnim;
+  const anim = w.lt ? "type" : kw?.anim || lineAnim;
   const seed = w.k ?? w.w;
   const kf = kw?.font ? lyricFont(kw.font) : null; // свой шрифт ключевого слова
   const base: React.CSSProperties = {
@@ -618,7 +680,7 @@ const WordInner: React.FC<WordProps> = ({ w, t, out, anim: lineAnim, fs, lineFon
   if (anim === "type" || anim === "wave") {
     // по буквам: «Печать» — за время слова (не дольше 0,05 с на букву), «Волна» — с шагом 0,035 с
     const chars = [...w.w];
-    const step = anim === "type" ? Math.min(0.05, Math.max(0.02, (w.e - w.s) / chars.length)) : 0.035;
+    const step = w.lt ? (w.e - w.s) / chars.length : anim === "type" ? Math.min(0.05, Math.max(0.02, (w.e - w.s) / chars.length)) : 0.035;
     return (
       <span style={base} data-k={k}>
         {chars.map((c, i) => (
@@ -764,7 +826,9 @@ export const LyricsVideo: React.FC<{
   const lines = React.useMemo(() => toLines(lyrics.words), [lyrics.words]);
   const line = lines.find((l) => t >= l.from && t < l.to);
   const shown = line ? line.words.filter((w) => t >= w.s - EARLY) : [];
-  const anim = lyrics.anim ?? "none";
+  // режиссура строки руками (у первого слова строки): своя анимация, место, размер, наклон, фон
+  const animOf = (l: Line) => l.words[0].dir?.anim || lyrics.anim || "none";
+  const anim = line ? animOf(line) : (lyrics.anim ?? "none");
   const out = line && anim !== "none" ? clamp01(1 - (line.to - t) / OUT) : line ? clamp01(1 - (line.to - t) * fps) : 0;
   const short = Math.min(width, height);
   const font = lyricFont(lyrics.font);
@@ -802,7 +866,8 @@ export const LyricsVideo: React.FC<{
   const bgMode = lyrics.bgMode ?? "white";
   let lastIdx = -1;
   for (let j = 0; j < lines.length && lines[j].from <= t; j++) lastIdx = j;
-  const night = bgMode === "black" || (bgMode === "flip" && Math.max(0, lastIdx) % 2 === 0);
+  const ownBg = lines[Math.max(0, lastIdx)]?.words[0].dir?.bg;
+  const night = ownBg ? ownBg === "black" : bgMode === "black" || (bgMode === "flip" && Math.max(0, lastIdx) % 2 === 0);
   const bg = night ? "#000000" : (lyrics.bg ?? "#ffffff");
   const ink = night ? "#ffffff" : (lyrics.ink ?? "#000000");
   const glass = lyrics.glass ?? 0;
@@ -829,16 +894,44 @@ export const LyricsVideo: React.FC<{
   const fixed = (lyrics.place ?? "grow") === "fixed";
   // самое широкое слово не шире кадра (длинное слово одно на строке иначе уезжало за край)
   const fsOf = (l: Line) => {
-    if (!fixed) return fs;
-    const base = l.words.length === 1 ? fs * 1.4 : fs;
+    const own = fs * (l.words[0].dir?.size ?? 1);
+    if (!fixed) return own;
+    const base = l.words.length === 1 ? own * 1.4 : own;
     const widest = Math.max(...l.words.map((w) => wordWidth(w, base, font)));
     return widest > maxW ? (base * maxW) / widest : base;
   };
-  const boxOf = (l: Line): React.CSSProperties =>
-    fixed ? { ...textBox, fontSize: fsOf(l), textAlign: "left", textWrap: undefined, lineHeight: 1.04 } : textBox;
+  const boxOf = (l: Line): React.CSSProperties => {
+    const d = l.words[0].dir;
+    const box: React.CSSProperties = fixed
+      ? { ...textBox, fontSize: fsOf(l), textAlign: "left", textWrap: undefined, lineHeight: 1.04 }
+      : { ...textBox, fontSize: fsOf(l) };
+    if (d?.align) box.textAlign = d.align;
+    if (animOf(l) === "flip") box.perspective = "4em";
+    return box;
+  };
+  // своё место и наклон строки
+  const placeOf = (l: Line): React.CSSProperties => {
+    const d = l.words[0].dir;
+    if (!d || (!d.x && !d.y && !d.rot)) return {};
+    return { transform: `translate(${((d.x ?? 0) * width).toFixed(1)}px, ${((d.y ?? 0) * height).toFixed(1)}px) rotate(${d.rot ?? 0}deg)` };
+  };
+  // слова в своём порядке: ещё не появившиеся держат место, иначе строка скачет
+  const keepsPlace = (l: Line) => {
+    const o = l.words[0].dir?.order;
+    return o === "reverse" || o === "custom";
+  };
   const body = (l: Line, visible: (w: LyricWord) => boolean, word: (w: LyricWord, i: number, lfs: number, tt: number) => React.ReactNode) => {
     const lfs = fsOf(l);
-    if (!fixed) return l.words.map((w, i) => (visible(w) ? word(w, i, lfs, t) : null));
+    if (!fixed)
+      return l.words.map((w, i) =>
+        visible(w) ? (
+          word(w, i, lfs, t)
+        ) : keepsPlace(l) ? (
+          <span key={w.k ?? i} style={{ visibility: "hidden" }}>
+            {word(w, i, lfs, Math.max(t, w.s + 2))}
+          </span>
+        ) : null,
+      );
     const rowsIdx = breakRows(
       l.words.map((w) => wordWidth(w, lfs, font)),
       maxW,
@@ -860,7 +953,7 @@ export const LyricsVideo: React.FC<{
   };
 
   // Смаз «Из слова»: у каждого слова строки свой (дальние от нового слова — сильнее)
-  const smears = line ? smearOf(line.words, t, anim, fs, lyrics.smear ?? 1) : [];
+  const smears = line ? smearOf(line.words, t, anim, fsOf(line), lyrics.smear ?? 1) : [];
   const echo = lyrics.echo ?? 0;
   const strobe = strobeAt(t, beats, lyrics.strobe ?? 0);
   // Копия строки для эха: та же строка, крупнее, размыта и бледнее, слова — с задержкой
@@ -875,7 +968,7 @@ export const LyricsVideo: React.FC<{
       }}
     >
       {body(l, visible, (w, i, lfs, tt) => (
-        <Word key={w.k ?? i} w={w} t={tt - ECHO_DELAY} out={lineOut} anim={anim} fs={lfs} lineFont={font} until={until(l)} ghost />
+        <Word key={w.k ?? i} w={w} t={tt - ECHO_DELAY} out={lineOut} anim={animOf(l)} fs={lfs} lineFont={font} until={until(l)} ghost />
       ))}
     </div>
   );
@@ -886,17 +979,17 @@ export const LyricsVideo: React.FC<{
         {/* слова — над стеклом (по ним кликают; текстуры ключевых слов видны поверх) */}
         <div ref={rootRef} style={{ position: "absolute", inset: 0, zIndex: 1 }}>
           {sliding && prev && (
-            <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", translate: `0 ${-p * gap * 0.7}px`, opacity: 1 - p }}>
+            <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", translate: `0 ${-p * gap * 0.7}px`, opacity: 1 - p, ...placeOf(prev) }}>
               {echo > 0 && <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>{ghostOf(prev, () => true, 0)}</AbsoluteFill>}
               <div style={{ ...boxOf(prev), transform: moveOf(prev) }}>
                 {body(prev, () => true, (w, i, lfs, tt) => (
-                  <Word key={w.k ?? i} w={w} t={tt} out={0} anim={anim} fs={lfs} lineFont={font} until={until(prev)} />
+                  <Word key={w.k ?? i} w={w} t={tt} out={0} anim={animOf(prev)} fs={lfs} lineFont={font} until={until(prev)} />
                 ))}
               </div>
             </AbsoluteFill>
           )}
           {shown.length > 0 && (
-            <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", translate: `0 ${(1 - p) * gap}px` }}>
+            <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", translate: `0 ${(1 - p) * gap}px`, ...placeOf(line!) }}>
               {echo > 0 && (
                 <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
                   {ghostOf(line!, (w) => t - ECHO_DELAY >= w.s - EARLY, curOut)}

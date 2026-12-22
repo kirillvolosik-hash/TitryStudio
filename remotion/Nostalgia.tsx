@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { EARLY, Line, LyricsAudio, LyricsProps, fadeDark, toLines } from "./Lyrics";
 import { Grain, Pic, Vignette, bare, handheld, k01, lineAt, rnd } from "./subkit";
+import { useOff } from "./director";
 
 // Подстиль «Титров» — «Ностальгия» (референс TikTok @skymuslove, media/substyles/3).
 // На каждую строку — свой тёплый «домашний» кадр (закат, огни города, поезд, кот, река; фото студия
@@ -84,13 +85,14 @@ export const NostalgiaVideo: React.FC<{ lyrics: LyricsProps; duration: number; a
   const from = last >= 0 ? lines[last].from : 0;
   const age = Math.max(0, t - from);
   const p = pics.length ? pics[shot % pics.length] : null;
-  const cam = handheld(t + shot * 7, W, H, 1.5);
+  const off = useOff();
+  const cam = handheld(t + shot * 7, W, H, off.has("hand") ? 0 : 1.5);
   const zoom = 1.12 + Math.min(0.08, age * 0.018);
   // засвет «прожигает» кадр на смене сцены и потом медленно уползает
-  const burn = last >= 0 ? Math.max(0, 1 - age / 0.6) : 0;
+  const burn = last >= 0 && !off.has("leak") ? Math.max(0, 1 - age / 0.6) : 0;
   const leakX = (rnd(`nl${shot}`) < 0.5 ? -0.2 : 1.2) * W + (rnd(`nl${shot}`) < 0.5 ? 1 : -1) * W * 0.25 * Math.min(1, age / 4);
   // смена кадра — короткая вспышка света, как у старой камеры при включении
-  const flash = last >= 0 && age < 0.25 ? 1 - age / 0.25 : 0;
+  const flash = last >= 0 && age < 0.25 && !off.has("flash") ? 1 - age / 0.25 : 0;
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
   const out = line ? Math.min(1, Math.max(0, (line.to - t) / 0.2)) : 0;
 
@@ -124,7 +126,7 @@ export const NostalgiaVideo: React.FC<{ lyrics: LyricsProps; duration: number; a
         <AbsoluteFill style={{ background: "linear-gradient(160deg, rgba(255,170,90,0.14), rgba(40,60,90,0.12))", mixBlendMode: "soft-light" }} />
       </AbsoluteFill>
       {/* тёплый засвет с края кадра: сильный на смене сцены, потом тихо дышит */}
-      <div
+      {!off.has("leak") && <div
         style={{
           position: "absolute",
           left: leakX - W * 0.55,
@@ -137,7 +139,7 @@ export const NostalgiaVideo: React.FC<{ lyrics: LyricsProps; duration: number; a
           opacity: 0.18 + 0.65 * burn + 0.08 * Math.sin(t * 0.9 + shot),
           filter: `blur(${(W * 0.04).toFixed(0)}px)`,
         }}
-      />
+      />}
       {burn > 0 && <AbsoluteFill style={{ background: `rgba(255,236,210,${(0.55 * burn * burn).toFixed(3)})`, mixBlendMode: "screen" }} />}
       {/* пыль и царапины плёнки — меняются каждый кадр, их мало */}
       {Array.from({ length: 4 }, (_, i) =>

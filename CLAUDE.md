@@ -58,6 +58,14 @@
 - Всё, что сервер берёт в собранной программе (и что требуют её библиотеки, например `react` для `@remotion/renderer`),
   должно быть в `dependencies`, не в `devDependencies` — иначе у друзей «Внутренняя часть приложения остановилась (код 1)».
 
+## Режиссура руками (с 1.1.0, есть только здесь, в студии VideoEditor её нет)
+- `remotion/director.tsx`: настройки строки (`LineDir`), эффекты (`FxBlock`), камера (`CamKey`, `camAt`), обёртка
+  `Directed` (камера + эффекты поверх любого подстиля), выключатели частей подстилей (`OFF_PARTS`, `useOff()`).
+- `orderWords` (`remotion/Lyrics.tsx`) — очерёдность слов, применяется при отрисовке в `BeatVideo.tsx`.
+  Место/размер/наклон/фон строки — только «Обычные» (`LyricsVideo`); порядок, эффекты, камера, выключатели — все подстили.
+- Окно: панели `app/DirectorPanels.tsx`; данные — в `LyricLayout` (`dir`, `fx`, `cam`, секунды трека), выключатели — `Settings.lyricsOff`.
+- При копировании из VideoEditor не затирать эти правки (Lyrics.tsx, BeatVideo.tsx, подстили с `useOff`, App.tsx).
+
 ## Как добавить новый стиль (подстиль «Титров»)
 1. Сделать его в студии (VideoEditor) как обычно: файл в `remotion/`, запись в `TITRY_SUBS`
    (`app/editStyles.ts`), ветка по `lyricsSub`.

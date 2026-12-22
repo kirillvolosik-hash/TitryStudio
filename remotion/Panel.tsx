@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { EARLY, Line, LyricWord, LyricsAudio, LyricsProps, fadeDark, textWidth, toLines, useOwnFonts } from "./Lyrics";
 import { Grain, Pic, Vignette, bare, clamp01, drift, handheld, k01, lineAt, rnd } from "./subkit";
+import { useOff } from "./director";
 
 // Подстиль «Титров» — «Панельки» (по референсу TikTok @pras18.09, media/substyles/2).
 // Вечер в спальном районе: панельки (фото находит студия), камера с рук медленно плывёт, падает снег
@@ -164,7 +165,7 @@ const Footage: React.FC<{ pics: { src: string; kind: "image" | "video" }[]; shot
   W,
   H,
 }) => {
-  const cam = handheld(t, W, H, 1.3);
+  const cam = handheld(t, W, H, useOff().has("hand") ? 0 : 1.3);
   const pan = dir * W * 0.05 * (Math.min(age, 6) / 6 - 0.5);
   const p = pics.length ? pics[shot % pics.length] : null;
   return (
@@ -237,7 +238,8 @@ export const PanelVideo: React.FC<{ lyrics: LyricsProps; duration: number; audio
   const age = t - shotStart;
   const inRoll = lyrics.words.filter((w) => w.s < duration);
   const lastW = inRoll[inRoll.length - 1];
-  const giant = !!lastW && bare(lastW.w).length >= 3 && t >= lastW.s - EARLY;
+  const off = useOff();
+  const giant = !off.has("giant") && !!lastW && bare(lastW.w).length >= 3 && t >= lastW.s - EARLY;
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
 
   return (
@@ -250,7 +252,7 @@ export const PanelVideo: React.FC<{ lyrics: LyricsProps; duration: number; audio
       >
         <Footage pics={pics} shot={shot} age={age} dir={shot % 2 ? -1 : 1} t={t} W={W} H={H} />
         <AbsoluteFill style={{ background: "rgba(30,70,110,0.3)", mixBlendMode: "soft-light" }} />
-        <Snow t={t} W={W} H={H} />
+        {!off.has("snow") && <Snow t={t} W={W} H={H} />}
       </AbsoluteFill>
       {giant ? <GiantWord w={lastW} t={t} W={W} H={H} /> : line && <LineText l={line} lay={lays[idx]} t={t} />}
       <Grain W={W} H={H} frame={frame} opacity={0.12} id="pan-grain" />

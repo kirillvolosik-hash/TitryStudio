@@ -18,6 +18,8 @@ import type { Box } from "../remotion/framing";
 import { IntroStyle, IntroTitle, PixelText, titleFromTrack } from "../remotion/Intro";
 import { Splash } from "./Splash";
 import { EDIT_STYLES, TITRY_SUBS } from "./editStyles";
+import { CamPanel, FxPanel, LinePanel } from "./DirectorPanels";
+import { CamKey, FX_KINDS, FxBlock, FxKind, LineDir, OFF_PARTS, camAt, fxLabel } from "../remotion/director";
 import { PSY_TINTS } from "../remotion/Psyche";
 import { lineText } from "../remotion/Objects";
 import { Wizard } from "./Wizard";
@@ -103,6 +105,7 @@ export type Settings = {
   lyricsPlace: string; // «Титры»: "grow" — строка растёт из центра; "fixed" — слова на своих местах
   lyricsTint: string; // «Титры» → «Психея»: цвет (blue | blood | emerald | sepia)
   lyricsSub: string; // «Титры»: подстиль ("" — обычные, "psyche" — Психея; список — TITRY_SUBS в editStyles.ts)
+  lyricsOff: string[]; // «Титры»: выключенные части подстиля (рамка телефона, зерно, снег… — OFF_PARTS в director.tsx)
 };
 // Настройки готового файла (окно «Рендер»)
 type RenderOpts = {
@@ -216,6 +219,7 @@ const DEFAULTS: Settings = {
   lyricsBg: "white",
   lyricsPlace: "grow",
   lyricsSub: "",
+  lyricsOff: [],
   lyricsTint: "bw",
   rate: RATE_DEFAULTS,
 };
@@ -1132,6 +1136,9 @@ export const App: React.FC = () => {
     }
     setKw(k, { ...lastKw.current });
     setKwOpen(k);
+    setDirOpen(null);
+    setFxOpen(null);
+    setCamOpen(null);
     showWord(k, true);
   };
   useEffect(() => {
@@ -1149,6 +1156,105 @@ export const App: React.FC = () => {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [kwOpen]);
+  // ---- Режиссура руками: строка, эффекты, камера (director.tsx) ----
+  // Время в layout — секунды трека; на дорожке и в ролике — от начала ролика (+ start)
+  const [dirOpen, setDirOpen] = useState<string | null>(null); // ключ первого слова строки
+  const [fxOpen, setFxOpen] = useState<string | null>(null);
+  const [camOpen, setCamOpen] = useState<string | null>(null);
+  const openOnly = (which: "dir" | "fx" | "cam" | null, id: string | null = null) => {
+    setDirOpen(which === "dir" ? id : null);
+    setFxOpen(which === "fx" ? id : null);
+    setCamOpen(which === "cam" ? id : null);
+    if (which) setKwOpen(null);
+  };
+  const newId = () => Math.random().toString(36).slice(2, 9);
+  // показать кусок ролика: перемотать, проиграть и встать на последнем кадре
+  const peekTimer = useRef(0);
+  const peek = (from: number, still: number) => {
+    const pl = playerRef.current;
+    if (!pl) return;
+    window.clearTimeout(peekTimer.current);
+    const last = Math.max(0, Math.round(props.duration * FPS) - 1);
+    pl.seekTo(Math.min(last, Math.max(0, Math.round(from * FPS))));
+    pl.play();
+    peekTimer.current = window.setTimeout(() => {
+      pl.pause();
+      pl.seekTo(Math.min(last, Math.max(0, Math.round(still * FPS))));
+    }, Math.max(150, (still - from) * 1000));
+  };
+  const stillOf = (l: (typeof pieceLines)[number]) => Math.max(l.from + 0.05, Math.min(l.to - 0.08, Math.max(...l.words.map((w) => w.e)) + 0.05));
+  const setDir = (k: string, d: LineDir | null) =>
+    setLayout((l) => {
+      const m = { ...(l.dir ?? {}) };
+      if (d) m[k] = d;
+      else delete m[k];
+      return { ...l, dir: m, br: freezeLines(l) };
+    });
+  const openLine = (k: string) => {
+    openOnly("dir", k);
+    const l = pieceLines.find((x) => x.words[0].k === k);
+    if (l) {
+      playerRef.current?.pause();
+      playerRef.current?.seekTo(Math.max(0, Math.round(stillOf(l) * FPS)));
+    }
+  };
+  const setFx = (id: string, f: FxBlock | null) =>
+    setLayout((l) => ({ ...l, fx: f ? (l.fx ?? []).map((x) => (x.id === id ? f : x)) : (l.fx ?? []).filter((x) => x.id !== id) }));
+  const addFx = (kind: FxKind, at: number) => {
+    const id = newId();
+    const d = FX_KINDS.find((x) => x.key === kind)?.d ?? 0.4;
+    setLayout((l) => ({ ...l, fx: [...(l.fx ?? []), { id, kind, t: at + start, d, k: 1 }] }));
+    openOnly("fx", id);
+    peek(at - 0.4, at + d + 0.2);
+  };
+  const setCam = (id: string, c: CamKey | null) =>
+    setLayout((l) => ({ ...l, cam: c ? (l.cam ?? []).map((x) => (x.id === id ? c : x)) : (l.cam ?? []).filter((x) => x.id !== id) }));
+  const addCam = (at: number) => {
+    const id = newId();
+    const now = camAt(props.lyrics?.cam, at); // новая точка — с тем, что камера сейчас и так показывает
+    setLayout((l) => ({ ...l, cam: [...(l.cam ?? []), { id, t: at + start, z: now.z, x: now.x, y: now.y, r: now.r }] }));
+    openOnly("cam", id);
+    playerRef.current?.pause();
+  };
+  const fxItem = fxOpen ? layout.fx?.find((f) => f.id === fxOpen) : undefined;
+  const camItem = camOpen ? layout.cam?.find((c) => c.id === camOpen) : undefined;
+  useEffect(() => {
+    if (!dirOpen && !fxOpen && !camOpen) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") openOnly(null);
+      const typing = (e.target as HTMLElement)?.closest?.("input:not([type=range]), textarea, [contenteditable]");
+      if ((e.key === "Delete" || e.key === "Backspace") && !typing && (fxOpen || camOpen)) {
+        e.preventDefault();
+        if (fxOpen) setFx(fxOpen, null);
+        if (camOpen) setCam(camOpen, null);
+        openOnly(null);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirOpen, fxOpen, camOpen]);
+  // строку тянут прямо на ролике
+  const dragLine = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dirOpen) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = e.currentTarget.getBoundingClientRect();
+    const d0 = layout.dir?.[dirOpen] ?? {};
+    const [x0, y0] = [e.clientX, e.clientY];
+    const k = dirOpen;
+    const lim = (v: number) => Math.max(-0.45, Math.min(0.45, Math.round(v * 100) / 100));
+    const move = (ev: PointerEvent) =>
+      setDir(k, { ...d0, x: lim((d0.x ?? 0) + (ev.clientX - x0) / r.width), y: lim((d0.y ?? 0) + (ev.clientY - y0) / r.height) });
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
   // Пробел — пуск/пауза предпросмотра в любом месте окна (кроме полей, где печатаешь текст)
   useEffect(() => {
     const typing = (e: KeyboardEvent) =>
@@ -1311,6 +1417,11 @@ export const App: React.FC = () => {
             pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
             trans: s.lyricsSub === "objects" ? trans : undefined,
+            // режиссура руками: строки, эффекты и камера (время — от начала ролика)
+            dirs: layout.dir,
+            fx: (layout.fx ?? []).map((f) => ({ ...f, t: f.t - start })).filter((f) => f.t + f.d > 0 && f.t < length),
+            cam: (layout.cam ?? []).map((c) => ({ ...c, t: c.t - start })),
+            off: (s.lyricsOff ?? []).filter((k) => (OFF_PARTS[s.lyricsSub] ?? []).some(([x]) => x === k)),
           }
         : null,
       ...(lyricsMode ? { duration: length, audioStart: start, segments: [], plate: null, introLen: 0 } : {}),
@@ -1341,7 +1452,7 @@ export const App: React.FC = () => {
           }
         : {}),
     };
-  }, [clips, beats, start, length, s, track, analysis, cover, lyricsMode, laidWords, edits, trans, ratingMode, ratePiece, ratingLib]);
+  }, [clips, beats, start, length, s, track, analysis, cover, lyricsMode, laidWords, layout, edits, trans, ratingMode, ratePiece, ratingLib]);
 
   // Предпросмотр в половинном размере: фильтры (искажение, рваные кадры) в 4 раза легче,
   // не тормозит. Готовый mp4 рендерится в полном размере
@@ -1349,6 +1460,9 @@ export const App: React.FC = () => {
     ...p,
     segments: p.segments.map((g) => (g.kind === "video" && smooth[g.src]?.smooth ? { ...g, src: smooth[g.src].smooth! } : g)),
   });
+  // строки отрывка (для режиссуры строки)
+  const pieceLines = useMemo(() => (props.lyrics ? toLines(props.lyrics.words) : []), [props.lyrics]);
+  const dirLine = dirOpen ? pieceLines.find((l) => l.words[0].k === dirOpen) : undefined;
   const previewProps = useMemo(
     () => withSmooth({ ...props, width: Math.round(props.width / 2), height: Math.round(props.height / 2) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2406,6 +2520,25 @@ export const App: React.FC = () => {
                       )}
                     </div>
                   )}
+                  {(OFF_PARTS[s.lyricsSub] ?? []).length > 0 && (
+                    <>
+                      <span className="label">Что оставить в кадре</span>
+                      <div className="row wrap">
+                        {OFF_PARTS[s.lyricsSub].map(([k, label]) => {
+                          const off = s.lyricsOff ?? [];
+                          return (
+                            <Toggle
+                              key={k}
+                              on={!off.includes(k)}
+                              onChange={(v) => set("lyricsOff", v ? off.filter((x) => x !== k) : [...off, k])}
+                              text={label}
+                            />
+                          );
+                        })}
+                      </div>
+                      <div className="hint">Подсвечено — есть в ролике. Нажми, чтобы убрать или вернуть.</div>
+                    </>
+                  )}
                   {/* у подстилей свой вид — общие настройки «Титров» им не нужны */}
                   {!s.lyricsSub && (
                   <>
@@ -2614,7 +2747,7 @@ export const App: React.FC = () => {
                     onEdit={editWord}
                     onReset={() => {
                       setLyricEdits((p) => ({ ...p, [editKey]: {} }));
-                      setLayout(() => ({}));
+                      setLayout((l) => ({ dir: l.dir, fx: l.fx, cam: l.cam })); // режиссура остаётся
                     }}
                     playerRef={playerRef}
                     focus={lyricFocus}
@@ -2830,6 +2963,11 @@ export const App: React.FC = () => {
                 width: `min(100cqw, calc(100cqh * ${w / h}))`,
               }}
             >
+              {canRender && dirOpen && dirLine && (
+                <div className="dirDrag" onPointerDown={dragLine} title="Тяни — строка встанет, куда отпустишь">
+                  <span>Тяни строку</span>
+                </div>
+              )}
               {canRender ? (
                 <Player
                   ref={playerRef}
@@ -2882,6 +3020,50 @@ export const App: React.FC = () => {
               onClose={() => setKwOpen(null)}
             />
           )}
+          {dirOpen && dirLine && (
+            <LinePanel
+              words={dirLine.words.filter((w): w is typeof w & { k: string } => !!w.k).map((w) => ({ k: w.k, w: w.w }))}
+              dir={layout.dir?.[dirOpen] ?? {}}
+              onChange={(d, replay) => {
+                setDir(dirOpen, d);
+                if (replay) peek(dirLine.from - 0.25, stillOf(dirLine));
+              }}
+              onReset={() => {
+                setDir(dirOpen, null);
+                peek(dirLine.from - 0.25, stillOf(dirLine));
+              }}
+              onClose={() => openOnly(null)}
+            />
+          )}
+          {fxItem && (
+            <FxPanel
+              fx={{ ...fxItem, t: fxItem.t }}
+              onChange={(f, replay) => {
+                setFx(fxItem.id, f);
+                if (replay) peek(f.t - start - 0.4, f.t - start + f.d + 0.2);
+              }}
+              onRemove={() => {
+                setFx(fxItem.id, null);
+                openOnly(null);
+              }}
+              onClose={() => openOnly(null)}
+            />
+          )}
+          {camItem && (
+            <CamPanel
+              cam={{ ...camItem, t: camItem.t - start }}
+              onChange={(c) => {
+                setCam(camItem.id, { ...c, t: camItem.t });
+                playerRef.current?.pause();
+                playerRef.current?.seekTo(Math.max(0, Math.round((camItem.t - start) * FPS)));
+              }}
+              onRemove={() => {
+                setCam(camItem.id, null);
+                openOnly(null);
+              }}
+              onClose={() => openOnly(null)}
+            />
+          )}
           {canRender && (
             <div className="chips">
               <span>{props.duration.toFixed(1)} с</span>
@@ -2911,6 +3093,31 @@ export const App: React.FC = () => {
                 })
               }
               onKeyword={makeKeyword}
+              onLineDir={openLine}
+              onFxAdd={addFx}
+              onFxOpen={(id) => {
+                openOnly("fx", id);
+                const f = layout.fx?.find((x) => x.id === id);
+                if (f) peek(f.t - start - 0.4, f.t - start + f.d + 0.2);
+              }}
+              onFxMove={(id, t, d) => {
+                const f = layout.fx?.find((x) => x.id === id);
+                if (f) setFx(id, { ...f, t: t + start, d });
+              }}
+              onCamAdd={addCam}
+              onCamOpen={(id) => {
+                openOnly("cam", id);
+                const c = layout.cam?.find((x) => x.id === id);
+                playerRef.current?.pause();
+                if (c) playerRef.current?.seekTo(Math.max(0, Math.round((c.t - start) * FPS)));
+              }}
+              onCamMove={(id, t) => {
+                const c = layout.cam?.find((x) => x.id === id);
+                if (c) setCam(id, { ...c, t: t + start });
+              }}
+              dirKeys={Object.keys(layout.dir ?? {})}
+              openFx={fxOpen}
+              openCam={camOpen}
               onSlide={(k) =>
                 setLayout((l) => {
                   const slide = { ...(l.slide ?? {}) };
@@ -3416,7 +3623,18 @@ const Timeline: React.FC<{
   onLineEnd: (k: string, at: number | null) => void;
   onSlide: (k: string) => void; // Shift+клик по строке — вкл/выкл наезд снизу
   onKeyword: (k: string) => void; // тройной клик по строке — акцент на слове под курсором
-}> = ({ p, analysis, clips, playerRef, onTab, onLyric, onCut, onRetime, onLineEnd, onSlide, onKeyword }) => {
+  // режиссура (время — от начала ролика)
+  onLineDir?: (k: string) => void; // двойной клик по строке — панель строки
+  onFxAdd?: (kind: FxKind, t: number) => void;
+  onFxOpen?: (id: string) => void;
+  onFxMove?: (id: string, t: number, d: number) => void;
+  onCamAdd?: (t: number) => void;
+  onCamOpen?: (id: string) => void;
+  onCamMove?: (id: string, t: number) => void;
+  dirKeys?: string[]; // строки с режиссурой (ключ первого слова)
+  openFx?: string | null;
+  openCam?: string | null;
+}> = ({ p, analysis, clips, playerRef, onTab, onLyric, onCut, onRetime, onLineEnd, onSlide, onKeyword, ...dir }) => {
   const taps = useRef<{ i: number; n: number; at: number }>({ i: -1, n: 0, at: 0 });
   const [frame, setFrame] = useState(0);
   // Ножницы: пока зажат ⌥ Option или ⌘ — нажатие на дорожку режет/склеивает строки текста
@@ -3424,7 +3642,8 @@ const Timeline: React.FC<{
   const [hoverX, setHoverX] = useState<number | null>(null);
   // Пальцем (айфон): вместо Alt/Shift/тройного клика — выбранный инструмент. «Листать» — дорожка
   // листается пальцем, касание перематывает; остальные — что делает касание строки.
-  const [tool, setTool] = useState<"view" | "move" | "cut" | "slide" | "key">(TOUCH ? "view" : "move");
+  const [tool, setTool] = useState<"view" | "move" | "cut" | "slide" | "key" | "dir">(TOUCH ? "view" : "move");
+  const [fxMenu, setFxMenu] = useState(false);
   // Масштаб дорожки: 0 — вся песня в ширину, иначе точек на секунду (на телефоне длинную песню не разглядеть)
   const [pps, setPps] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -3566,10 +3785,22 @@ const Timeline: React.FC<{
     }
     e.stopPropagation();
     e.preventDefault();
+    if (tool === "dir") {
+      if (TOUCH) eatNextClick();
+      if (l.words[0].k) dir.onLineDir?.(l.words[0].k);
+      return;
+    }
     // тройной клик по строке — акцент на слове, ближайшем к курсору
     const now = performance.now();
     const tp = taps.current;
     taps.current = tp.i === i && now - tp.at < TAP_GAP ? { i, n: tp.n + 1, at: now } : { i, n: 1, at: now };
+    // двойной (а не тройной) клик — панель строки: ждём, не будет ли третьего
+    if (taps.current.n === 2 && !e.shiftKey && mode === "move") {
+      const at0 = taps.current.at;
+      window.setTimeout(() => {
+        if (taps.current.i === i && taps.current.n === 2 && taps.current.at === at0 && l.words[0].k) dir.onLineDir?.(l.words[0].k);
+      }, TAP_GAP + 20);
+    }
     if ((taps.current.n === 3 && !e.shiftKey) || tool === "key") {
       const at = xToT(e.clientX);
       const w = l.words.filter((x) => x.k).reduce((m, x) => (Math.abs(x.s - at) < Math.abs(m.s - at) ? x : m), l.words[0]);
@@ -3657,11 +3888,66 @@ const Timeline: React.FC<{
     ["cut", "Резать", "нажми между словами — разрезать, на разрез — склеить"],
     ["slide", "Наезд", "нажми строку — наедет снизу, ещё раз — убрать"],
     ["key", "Акцент", "нажми слово в строке — станет ключевым"],
+    ["dir", "Строка", "нажми строку — её место, размер, наклон, порядок слов"],
   ];
+  // ---- Эффекты и камера на дорожке ----
+  const fxList = p.lyrics?.fx ?? [];
+  const camList = [...(p.lyrics?.cam ?? [])].sort((a, b) => a.t - b.t);
+  const [drag, setDrag] = useState<{ id: string; t: number; d: number } | null>(null);
+  // тянуть блок эффекта (mode: move/l/r) или точку камеры; просто нажал — открыть панель
+  const itemDown = (e: React.PointerEvent, kind: "fx" | "cam", id: string, t0: number, d0: number, mode: "move" | "l" | "r") => {
+    e.stopPropagation();
+    if (tool === "cut") return;
+    if (TOUCH && tool === "view") {
+      // листаем: касание без сдвига — открыть
+      const x0 = e.clientX;
+      const up = (ev: PointerEvent) => {
+        window.removeEventListener("pointerup", up);
+        if (Math.abs(ev.clientX - x0) > 8) return;
+        eatNextClick();
+        if (kind === "fx") dir.onFxOpen?.(id);
+        else dir.onCamOpen?.(id);
+      };
+      window.addEventListener("pointerup", up);
+      return;
+    }
+    e.preventDefault();
+    const x0 = e.clientX;
+    let cur = { id, t: t0, d: d0 };
+    let moved = false;
+    lyrDragging.current = true;
+    const onMove = (ev: PointerEvent) => {
+      const dt = ((ev.clientX - x0) / width) * dur;
+      if (Math.abs(ev.clientX - x0) > 3) moved = true;
+      if (!moved) return;
+      if (mode === "move") cur = { id, t: Math.max(0, Math.min(dur - 0.05, t0 + dt)), d: d0 };
+      else if (mode === "l") {
+        const nt = Math.max(0, Math.min(t0 + d0 - 0.05, t0 + dt));
+        cur = { id, t: nt, d: t0 + d0 - nt };
+      } else cur = { id, t: t0, d: Math.max(0.05, Math.min(dur - t0, d0 + dt)) };
+      setDrag(cur);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      lyrDragging.current = false;
+      setDrag(null);
+      if (TOUCH) eatNextClick();
+      if (!moved) {
+        if (kind === "fx") dir.onFxOpen?.(id);
+        else dir.onCamOpen?.(id);
+        return;
+      }
+      if (kind === "fx") dir.onFxMove?.(id, Math.round(cur.t * 100) / 100, Math.round(cur.d * 100) / 100);
+      else dir.onCamMove?.(id, Math.round(cur.t * 100) / 100);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
   const hint = TOUCH
     ? TOOLS.find((x) => x[0] === tool)![2]
     : p.lyrics
-      ? `Тяни — сдвинуть · ${ALT_KEY} + клик — разрезать · Shift + клик — наезд снизу`
+      ? `Тяни — сдвинуть · двойной клик — строка · ${ALT_KEY} + клик — разрезать · Shift + клик — наезд`
       : "Нажми на дорожку — ролик перемотается";
 
   return (
@@ -3670,6 +3956,32 @@ const Timeline: React.FC<{
         <b>{fmtTime(t)}</b>
         <span className="muted"> / {fmtTime(dur)}</span>
         <span className="tlHint">{hint}</span>
+        {p.lyrics && dir.onFxAdd && (
+          <span className="tlDir">
+            <button className="ghost" onClick={() => setFxMenu((v) => !v)} title="Эффект там, где сейчас бегунок">
+              + Эффект
+            </button>
+            <button className="ghost" onClick={() => dir.onCamAdd?.(t)} title="Точка камеры там, где сейчас бегунок: между точками кадр плавно едет">
+              + Камера
+            </button>
+            {fxMenu && (
+              <span className="tlFxMenu" onPointerDown={(e) => e.stopPropagation()}>
+                {FX_KINDS.map((k) => (
+                  <button
+                    key={k.key}
+                    title={k.hint}
+                    onClick={() => {
+                      setFxMenu(false);
+                      dir.onFxAdd?.(k.key, t);
+                    }}
+                  >
+                    {k.label}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
+        )}
         <span className="tlZoom" role="group" aria-label="Масштаб дорожки">
           <button className="ghost" aria-label="Отдалить" disabled={!pps} onClick={() => setPps((v) => (v <= 12 ? 0 : Math.round(v / 2)))}>
             −
@@ -3750,9 +4062,9 @@ const Timeline: React.FC<{
             const l = shown(l0, i);
             return (
               <div
-                className={`blk intro lyrBlk ${ld?.i === i ? "drag" : ""} ${l0.words[0].slide ? "slideOn" : ""}`}
+                className={`blk intro lyrBlk ${ld?.i === i ? "drag" : ""} ${l0.words[0].slide ? "slideOn" : ""} ${l0.words[0].k && dir.dirKeys?.includes(l0.words[0].k) ? "dirOn" : ""}`}
                 key={`l${i}`}
-                title="Тяни — сдвинуть строку. Края — когда появляется и гаснет. Shift + клик — наезд снизу"
+                title="Тяни — сдвинуть строку. Края — когда появляется и гаснет. Двойной клик — место, размер, порядок слов. Shift + клик — наезд снизу"
                 style={{ left: pct(Math.max(0, l.from)), width: pct(Math.min(dur, l.to) - Math.max(0, l.from)) }}
                 onPointerDown={(e) => lyrDown(e, i, "move")}
               >
@@ -3796,6 +4108,50 @@ const Timeline: React.FC<{
             );
           })}
         </div>
+        {p.lyrics && dir.onFxAdd && (
+          <>
+            <div className="lane fxLane" title="Эффекты: «+ Эффект» сверху. Тяни блок, края — длина">
+              {!fxList.length && <span className="laneHint">Эффекты — кнопка «+ Эффект»</span>}
+              {fxList.map((f) => {
+                const g = drag?.id === f.id ? drag : f;
+                return (
+                  <div
+                    key={f.id}
+                    className={`fxBlk fx-${f.kind} ${dir.openFx === f.id ? "on" : ""}`}
+                    style={{ left: pct(Math.max(0, g.t)), width: pct(Math.max(0.05, Math.min(dur, g.t + g.d) - Math.max(0, g.t))) }}
+                    onPointerDown={(e) => itemDown(e, "fx", f.id, f.t, f.d, "move")}
+                    title={`${fxLabel(f.kind)} — нажми, чтобы настроить; тяни, чтобы сдвинуть`}
+                  >
+                    <span>{fxLabel(f.kind)}</span>
+                    <i className="lyrEdge l" onPointerDown={(e) => itemDown(e, "fx", f.id, f.t, f.d, "l")} />
+                    <i className="lyrEdge r" onPointerDown={(e) => itemDown(e, "fx", f.id, f.t, f.d, "r")} />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="lane camLane" title="Камера: «+ Камера» сверху. Между точками кадр плавно едет">
+              {!camList.length && <span className="laneHint">Камера — кнопка «+ Камера»</span>}
+              {camList.length > 1 && (
+                <div
+                  className="camPath"
+                  style={{ left: pct(Math.max(0, camList[0].t)), width: pct(Math.min(dur, camList[camList.length - 1].t) - Math.max(0, camList[0].t)) }}
+                />
+              )}
+              {camList.map((c) => {
+                const ct = drag?.id === c.id ? drag.t : c.t;
+                return (
+                  <b
+                    key={c.id}
+                    className={`camKey ${dir.openCam === c.id ? "on" : ""}`}
+                    style={{ left: pct(Math.max(0, Math.min(dur, ct))) }}
+                    onPointerDown={(e) => itemDown(e, "cam", c.id, c.t, 0, "move")}
+                    title={`Камера: ${Math.round(c.z * 100)}%${c.r ? `, поворот ${c.r}°` : ""} — нажми, чтобы настроить`}
+                  />
+                );
+              })}
+            </div>
+          </>
+        )}
         <div className="lane audioLane">
           <canvas ref={cv} />
         </div>

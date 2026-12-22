@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { EARLY, Line, LyricsAudio, LyricsProps, beatPos, fadeDark, textWidth, toLines } from "./Lyrics";
+import { useOff } from "./director";
 import { bare, drift, handheld, k01, lineAt, rnd } from "./subkit";
 
 // Подстиль «Титров» — «Экран» (референс TikTok @s.o_.l, PureSnow «Rock Bottom», media/substyles/6).
@@ -124,6 +125,7 @@ export const IpodVideo: React.FC<{ lyrics: LyricsProps; duration: number; audioS
   const lines = React.useMemo(() => toLines(lyrics.words), [lyrics.words]);
   const { line, idx, last } = lineAt(lines, t);
   const shown = line;
+  const off = useOff();
   const screenIdx = line ? idx : Math.max(0, last);
   const black = screenIdx % 2 === 0;
   // устройство лежит боком: корпус и экран; ширина почти на весь кадр
@@ -139,13 +141,25 @@ export const IpodVideo: React.FC<{ lyrics: LyricsProps; duration: number; audioS
   const bp = beats.length > 1 ? beatPos(t, beats) : 0;
   const kick = beats.length > 1 && bp >= 0 ? Math.exp(-(bp - Math.floor(bp)) * 9) : 0;
   const glow = black ? 0.22 : 0.85; // белый экран светит на комнату сильнее
-  const blink = line && t - line.from >= 0 && t - line.from < 0.08 ? 1 - (t - line.from) / 0.08 : 0;
+  const blink = !off.has("blink") && line && t - line.from >= 0 && t - line.from < 0.08 ? 1 - (t - line.from) / 0.08 : 0;
   // раз в такт (4 доли) экран на миг выворачивается в негатив — как сбой подсветки, в бит
-  const inv = beats.length > 1 && bp >= 0 && Math.floor(bp) % 4 === 0 && bp - Math.floor(bp) < 0.07;
+  const inv = !off.has("neg") && beats.length > 1 && bp >= 0 && Math.floor(bp) % 4 === 0 && bp - Math.floor(bp) < 0.07;
   // устройство лежит на кровати, снято сверху под углом: наклон плавно «дышит»
-  const tiltX = 22 + 3 * drift(t * 0.5, 7);
-  const tiltZ = -5 + 2 * drift(t * 0.4, 8);
+  const tiltX = off.has("tilt") ? 0 : 22 + 3 * drift(t * 0.5, 7);
+  const tiltZ = off.has("tilt") ? 0 : -5 + 2 * drift(t * 0.4, 8);
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
+  // без рамки — только экран на весь кадр (фон экрана меняется так же: чёрный / белый)
+  if (off.has("frame"))
+    return (
+      <AbsoluteFill style={{ background: black ? "#000" : "#fff", overflow: "hidden" }}>
+        <AbsoluteFill style={{ filter: inv ? "invert(1)" : undefined }}>
+          <Screen l={shown} idx={screenIdx} t={t} sw={W} sh={H} frame={frame} />
+        </AbsoluteFill>
+        {blink > 0 && <AbsoluteFill style={{ background: black ? "#ffffff" : "#000000", opacity: 0.8 * blink }} />}
+        {dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
+        <LyricsAudio src={audioSrc} start={audioStart} duration={duration} fadeOut={lyrics.fadeOut ?? 0} />
+      </AbsoluteFill>
+    );
   return (
     <AbsoluteFill style={{ background: "#050607", overflow: "hidden" }}>
       {/* ткань под устройством: мягкие складки, их видно только там, где светит экран */}
@@ -289,7 +303,7 @@ export const IpodVideo: React.FC<{ lyrics: LyricsProps; duration: number; audioS
         </div>
       </AbsoluteFill>
       {/* пылинки медленно плывут в свете экрана */}
-      {Array.from({ length: 26 }, (_, i) => {
+      {Array.from({ length: off.has("dust") ? 0 : 26 }, (_, i) => {
         const x = W * (0.15 + 0.7 * rnd(`ipd${i}x`)) + W * 0.03 * drift(t * 0.3, i);
         const y = H * (0.3 + 0.35 * rnd(`ipd${i}y`)) - ((t * H * 0.006 * (1 + rnd(`ipd${i}v`))) % (H * 0.3));
         const s = W * (0.002 + 0.004 * rnd(`ipd${i}s`));

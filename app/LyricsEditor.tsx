@@ -3,6 +3,7 @@ import { ALT_KEY, TOUCH, eatNextClick } from "./flavor";
 import type { PlayerRef } from "@remotion/player";
 import { FPS } from "../remotion/BeatVideo";
 import { Keyword, LyricWord, toLines } from "../remotion/Lyrics";
+import type { CamKey, FxBlock, LineDir } from "../remotion/director";
 
 // Правка распознанных слов и строк руками (стиль «Титры»).
 // Правки лежат отдельно от распознавания, ключ слова — время его начала в треке.
@@ -18,6 +19,9 @@ export type LyricLayout = {
   t?: Record<string, { s: number; e: number }>; // слово передвинуто руками на таймлайне (секунды трека)
   slide?: Record<string, boolean>; // ключ первого слова строки: строка наезжает снизу (Shift+клик)
   kw?: Record<string, Keyword>; // ключевые слова (тройной клик в предпросмотре)
+  dir?: Record<string, LineDir>; // режиссура строки (ключ первого слова строки): место, размер, наклон, порядок…
+  fx?: FxBlock[]; // эффекты на дорожке (секунды трека)
+  cam?: CamKey[]; // точки камеры (секунды трека)
 };
 export const wordKey = (w: { s: number }) => w.s.toFixed(2);
 
