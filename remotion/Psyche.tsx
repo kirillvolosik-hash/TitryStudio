@@ -654,21 +654,24 @@ const Scene: React.FC<{
 const Overlay: React.FC<{ step: number; W: number; H: number; c: Tint }> = ({ step, W, H, c }) => {
   const r = (k: string) => random(`psyo${k}${step}`);
   const bw = Math.max(1, W * 0.0025);
+  const off = useOff(); // режиссура: какие части убраны (director.tsx)
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
-      <div
-        style={{
-          position: "absolute",
-          left: W * 0.045,
-          top: H * 0.1,
-          right: W * 0.07,
-          bottom: H * 0.1,
-          border: `${bw}px solid rgba(${c.line},0.42)`,
-          boxShadow: `0 0 ${W * 0.012}px rgba(${c.glow},0.4), inset 0 0 ${W * 0.02}px rgba(${c.glow},0.25)`,
-          background: `rgba(${c.glow},0.05)`,
-        }}
-      />
-      {[0, 1, 2, 3, 4, 5].map((k) => {
+      {!off.has("frame") && (
+        <div
+          style={{
+            position: "absolute",
+            left: W * 0.045,
+            top: H * 0.1,
+            right: W * 0.07,
+            bottom: H * 0.1,
+            border: `${bw}px solid rgba(${c.line},0.42)`,
+            boxShadow: `0 0 ${W * 0.012}px rgba(${c.glow},0.4), inset 0 0 ${W * 0.02}px rgba(${c.glow},0.25)`,
+            background: `rgba(${c.glow},0.05)`,
+          }}
+        />
+      )}
+      {!off.has("bars") && [0, 1, 2, 3, 4, 5].map((k) => {
         const top = k < 3 ? H * (0.01 + 0.09 * r(`by${k}`)) : H * (0.88 + 0.1 * r(`by${k}`));
         return (
           <div
@@ -693,7 +696,7 @@ const Overlay: React.FC<{ step: number; W: number; H: number; c: Tint }> = ({ st
             <stop offset="1" stopColor={`rgb(${c.glow})`} stopOpacity="0" />
           </radialGradient>
         </defs>
-        {Array.from({ length: 8 }, (_, k) => {
+        {Array.from({ length: off.has("sparks") ? 0 : 8 }, (_, k) => {
           const edge = r(`se${k}`) < 0.6;
           const x = r(`sx${k}`) * W;
           const y = edge ? (r(`sy${k}`) < 0.5 ? r(`sz${k}`) * H * 0.16 : H * (0.84 + 0.16 * r(`sz${k}`))) : r(`sz${k}`) * H;
@@ -708,14 +711,18 @@ const Overlay: React.FC<{ step: number; W: number; H: number; c: Tint }> = ({ st
           );
         })}
       </svg>
-      <svg width={W} height={H} style={{ position: "absolute", inset: 0, opacity: 0.1, mixBlendMode: "overlay" }}>
-        <filter id="psy-grain">
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves={2} seed={step % 50} />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#psy-grain)" />
-      </svg>
-      <AbsoluteFill style={{ background: `radial-gradient(ellipse at 45% 50%, transparent 55%, rgba(${c.vign},0.55) 100%)` }} />
+      {!off.has("grain") && (
+        <svg width={W} height={H} style={{ position: "absolute", inset: 0, opacity: 0.1, mixBlendMode: "overlay" }}>
+          <filter id="psy-grain">
+            <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves={2} seed={step % 50} />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#psy-grain)" />
+        </svg>
+      )}
+      {!off.has("vignette") && (
+        <AbsoluteFill style={{ background: `radial-gradient(ellipse at 45% 50%, transparent 55%, rgba(${c.vign},0.55) 100%)` }} />
+      )}
     </AbsoluteFill>
   );
 };

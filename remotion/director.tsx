@@ -49,11 +49,16 @@ export const CAM_DEFAULT = { z: 1, x: 0, y: 0, r: 0 };
 export const OFF_PARTS: Record<string, [string, string][]> = {
   "": [],
   psyche: [
+    ["frame", "Рамка"],
+    ["bars", "Полосы сверху и снизу"],
+    ["sparks", "Звёздочки"],
     ["cipher", "Цифры вместо букв"],
     ["pixels", "Рассыпание в пиксели"],
     ["flicker", "Мигание фона"],
     ["giant", "Огромное последнее слово"],
     ["hand", "Камера с рук"],
+    ["grain", "Зерно"],
+    ["vignette", "Тёмные края"],
   ],
   panel: [
     ["snow", "Снег"],
