@@ -270,8 +270,11 @@ const Torn: React.FC<{ id: string; fs: number; seed: number; holes: boolean }> =
 );
 
 // Грязь на фоне: дым на чёрном, пятна на бумаге, разводы на красном — своя на каждой склейке
-// Мрачная картинка на фоне: поля скана срезаны, цвет берёт у гаммы (luminosity), медленно наезжает
-const Art: React.FC<{ p: BgPic; W: number; H: number; kind: Kind; t: number; n: number }> = ({ p, W, H, kind, t, n }) => {
+// Мрачная картинка на фоне: поля скана срезаны, цвет берёт у гаммы (luminosity), медленно наезжает.
+// Главные — тени и слова: каждую картинку приводим к одной яркости (светлые темнее, тёмные чуть светлее),
+// контраст прижимаем, а за тенями и словом она размыта — чётко видна только по краям.
+const lum = (hex: string) => [0.3, 0.59, 0.11].reduce((a, k, i) => a + (k * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)) / 255, 0);
+const Art: React.FC<{ p: BgPic; W: number; H: number; kind: Kind; bg: string; t: number; n: number }> = ({ p, W, H, kind, bg, t, n }) => {
   const [l, up, r, dn] = p.crop ?? [0, 0, 0, 0];
   const iw = p.w ?? W;
   const ih = p.h ?? H;
@@ -280,17 +283,34 @@ const Art: React.FC<{ p: BgPic; W: number; H: number; kind: Kind; t: number; n: 
   const x = W / 2 - k * iw * (l + (1 - l - r) / 2);
   const y = -k * ih * up - (k * ih * (1 - up - dn) - H) * 0.35;
   const z = 1.03 + 0.012 * Math.min(6, t);
+  // тип картинки: средняя яркость, разброс, мелкие детали (app/gothicTone.ts)
+  const [mean, dev, fine] = p.tone ?? [0.45, 0.17, 0.12];
+  // какой она должна стать: на тёмном — чуть светлее фона, чтобы тени читались; на цветном — вровень с ним
+  const base = lum(bg);
+  const [goal, spread] = kind === "dark" ? [base + 0.055, 0.105] : kind === "paper" ? [0.86, 0.08] : [base * 1.05, base * 0.26];
+  const g = Math.max(0.12, Math.min(0.75, spread / dev));
+  const br = Math.max(0.08, g + 2 * (goal - g * mean)); // contrast → brightness дают y = g·x + (goal − g·mean)
+  const tone = `grayscale(1) contrast(${(g / br).toFixed(3)}) brightness(${br.toFixed(3)})`;
+  const sharp = 1 - 0.4 * clamp01((fine - 0.06) / 0.2); // рябые гравюры — мягче
+  const edge = `radial-gradient(ellipse 62% 66% at 50% 56%, rgba(0,0,0,0.35) 38%, #000 88%)`;
+  const img = (blur: number) => (
+    <Img
+      src={p.src}
+      style={{ position: "absolute", left: x, top: y, width: k * iw, height: k * ih, maxWidth: "none", scale: z.toFixed(4), transformOrigin: `${W / 2 - x + (n % 2 ? 0.12 : -0.12) * W}px ${H * 0.42 - y}px`, filter: blur ? `blur(${blur.toFixed(1)}px)` : undefined }}
+    />
+  );
   return (
     <AbsoluteFill
       style={{
         mixBlendMode: kind === "paper" ? "multiply" : "luminosity",
-        opacity: kind === "dark" ? 0.62 : kind === "paper" ? 0.5 : 0.5,
-        filter: kind === "paper" ? "grayscale(1) contrast(1.25) brightness(1.05)" : "grayscale(1) contrast(1.3) brightness(0.62)",
+        opacity: kind === "dark" ? 0.88 : 0.75,
+        filter: tone,
         WebkitMaskImage: "radial-gradient(ellipse at 50% 45%, #000 50%, transparent 96%)",
         maskImage: "radial-gradient(ellipse at 50% 45%, #000 50%, transparent 96%)",
       }}
     >
-      <Img src={p.src} style={{ position: "absolute", left: x, top: y, width: k * iw, height: k * ih, maxWidth: "none", scale: z.toFixed(4), transformOrigin: `${W / 2 - x + (n % 2 ? 0.12 : -0.12) * W}px ${H * 0.42 - y}px` }} />
+      {img(Math.min(W, H) * 0.016)}
+      <AbsoluteFill style={{ opacity: sharp, WebkitMaskImage: edge, maskImage: edge }}>{img(0)}</AbsoluteFill>
     </AbsoluteFill>
   );
 };
@@ -702,7 +722,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
         {/* фон: неровный свет и грязь, своя на каждой склейке */}
         <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${40 + 20 * r("lx")}% ${35 + 20 * r("ly")}%, ${sc.bg} 0%, ${sc.bg} 22%, ${sc.bg2} 110%)` }} />
         <BgTex W={W} H={H} kind={sc.kind} dirt={sc.dirt} seed={Math.floor(r("t") * 500)} id={`sil-tex-${x?.n ?? -1}`} shift={-Math.min(4.5, (x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t)) * W * 0.01} />
-        {!off.has("gloom") && bgPic?.role === "back" && <Art p={bgPic} W={W} H={H} kind={sc.kind} t={x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t} n={ln} />}
+        {!off.has("gloom") && bgPic?.role === "back" && <Art p={bgPic} W={W} H={H} kind={sc.kind} bg={sc.bg} t={x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t} n={ln} />}
         {!off.has("gloom") && bgPic?.role !== "back" && (
           <AbsoluteFill
             style={{

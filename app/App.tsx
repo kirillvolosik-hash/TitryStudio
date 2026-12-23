@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GOTHIC_TONE } from "./gothicTone";
 import { DropTuner, heard, sticky } from "./DropTuner";
 import { Player, PlayerRef } from "@remotion/player";
 import {
@@ -1517,7 +1518,7 @@ export const App: React.FC = () => {
             sub: s.lyricsSub,
             dropAt: passDrop === undefined ? undefined : passDrop - start,
             // подстилям с фоном (Психея) — картинки и видео из «Клипов»
-            pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, crop: c.crop, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
+            pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, crop: c.crop, tone: c.auto ? GOTHIC_TONE[c.auto] : undefined, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
             swap: s.lyricsSwap,
             gamma: s.lyricsGamma,
