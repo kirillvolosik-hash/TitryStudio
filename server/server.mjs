@@ -17,6 +17,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import { createAutoPics } from "./autopics.mjs";
+import { createWater } from "./water.mjs";
 import { createCutout } from "./cutout.mjs";
 import { createModels } from "./models.mjs";
 import { recognize } from "../engine/lyrics.mjs";
@@ -172,6 +173,16 @@ app.post("/api/autopics", async (req, res) => {
   }
 });
 
+// Концовка «Силуэта»: кусок трека, который в конце уходит под воду (water.mjs)
+const water = createWater({ media: MEDIA, ffmpeg: FFMPEG, env: ffEnv });
+app.post("/api/water", async (req, res) => {
+  try {
+    res.json({ url: await water(req.body ?? {}) });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ---- Рендер ----
 // Ролик собран заранее (npm run build:remotion → remotion-bundle); в разработке собираем сами
 const BUNDLE = path.join(RES, DEV ? "dist/remotion-bundle" : "remotion-bundle");
@@ -227,6 +238,16 @@ app.post("/api/render", (req, res) => {
 
   renderQueue(job, async () => {
     job.status = "Готовлю…";
+    // концовка: звук под водой считаем здесь же, если окно не успело
+    if (props.lyrics?.outro && props.audioSrc) {
+      const len = Number(props.lyrics.outro.len);
+      try {
+        inputProps.lyrics.outro = { ...props.lyrics.outro, audio: abs(await water({ url: props.audioSrc, start: props.audioStart, main: props.duration - len, len })) };
+      } catch (e) {
+        console.error("Звук под водой:", e.message);
+        inputProps.lyrics.outro = { ...props.lyrics.outro, audio: undefined };
+      }
+    }
     const serveUrl = await getBundle();
     // «Мокрое стекло» рисуется видеокартой (WebGL) — без этого флага браузер рендера её не даёт
     const chromiumOptions = props.lyrics?.glass ? { gl: "angle" } : {};

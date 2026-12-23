@@ -61,6 +61,7 @@ export type LyricsProps = {
   trans?: Record<string, string>; // «Перевод»: строка (слова через пробел, без знаков) → перевод
   dropAt?: number; // «Силуэт: проход»: сек ролика, когда дроп, — к нему тень уходит из кадра
   sub?: string; // подстиль «Титров»: "" — обычные, "psyche" — Психея (Psyche.tsx)
+  outro?: { title: string; sub: string; look: string; len: number; audio?: string } | null; // концовка «Силуэта»: надпись на чёрном после затемнения
   pics?: BgPic[]; // картинки/видео для фона подстиля (из «Клипов»)
   glass?: number; // «мокрое стекло»: 0 — нет, 1 — как в примере @hatlyrics, 2 — красивее (Glass.tsx)
   bgMode?: string; // фон: "white" | "black" | "flip" — меняется чёрный/белый на каждой строке
@@ -220,6 +221,15 @@ export const SIL_GAMMAS: { key: string; label: string; hint: string; dots: [stri
   { key: "noir", label: "Нуар", hint: "чёрно-белый, дроп белый", dots: ["#080808", "#9c9c9a", "#ecebe8"] },
   { key: "cinema", label: "Кино", hint: "бирюзовый, дроп оранжевый", dots: ["#1b3236", "#7fb3ae", "#d9541c"] },
 ];
+// Концовки «Силуэта»: чем видны тени на чёрном
+export const SIL_OUTROS: { key: string; label: string; hint: string }[] = [
+  { key: "off", label: "Без концовки", hint: "ролик просто уходит в чёрный" },
+  { key: "light", label: "Свет сзади", hint: "за тенями зарево в дыму" },
+  { key: "rim", label: "Контур", hint: "темнота и тонкая линия по теням" },
+  { key: "letters", label: "Внутри букв", hint: "тени проступают в надписи" },
+  { key: "water", label: "Под водой", hint: "холодные лучи, тени тонут" },
+];
+export const OUTRO_LEN = 4.6; // сек: на сколько концовка длиннее эдита
 export const SIL_SWAPS: { key: string; label: string; hint: string }[] = [
   { key: "cut", label: "Резкая", hint: "по слогам, на каждой склейке новый цвет" },
   { key: "soft", label: "Мягкая склейка", hint: "цвета те же, но кадры перетекают" },

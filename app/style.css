@@ -3444,3 +3444,7 @@ html[data-touch] .lyrTick { width: 6px; }
 .fmts button i { display: block; border: 1.5px solid currentColor; border-radius: 2px; box-sizing: border-box; }
 .fmts button:hover { color: var(--text); }
 .fmts button.on { background: var(--accent); color: var(--on); font-weight: 600; }
+
+/* «Силуэт»: название и дата в концовке */
+.outroText { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
+.outroText input { width: 100%; min-width: 0; background: var(--field); border: 1px solid var(--line); border-radius: var(--r-s); padding: 9px 12px; color: var(--text); }

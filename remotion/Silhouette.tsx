@@ -485,13 +485,19 @@ const Ash: React.FC<{ t: number; W: number; H: number }> = ({ t, W, H }) => (
     })}
   </AbsoluteFill>
 );
+const ASH_IN = 1.5; // сек: пепел проявляется в начале ролика
 const COLD = "saturate(0.86) contrast(1.05)"; // на саму картинку
-const Gloaming: React.FC<{ t: number; W: number; H: number }> = ({ t, W, H }) => (
+const Gloaming: React.FC<{ t: number; W: number; H: number; ash: boolean }> = ({ t, W, H, ash }) => (
   <>
     <AbsoluteFill style={{ background: "#7f97a6", mixBlendMode: "multiply", opacity: 0.2 }} />
     <Smoke src={smoke1} t={t} W={W} H={H} v={0.04} op={0.17} blend="screen" y={-0.1} />
     <Smoke src={smoke2} t={t} W={W} H={H} v={-0.03} op={0.32} black off={0.3} />
-    <Ash t={t} W={W} H={H} />
+    {/* пепел не выскакивает, а плавно появляется */}
+    {ash && (
+      <AbsoluteFill style={{ opacity: clamp01(t / ASH_IN) }}>
+        <Ash t={t} W={W} H={H} />
+      </AbsoluteFill>
+    )}
   </>
 );
 
@@ -542,18 +548,121 @@ const Passing: React.FC<{ W: number; H: number; x: number; p: number; light: str
   );
 };
 
+// ---- Концовка (Кирилл, 2026-12-23): звук уходит под воду, кадр накрывает тёмная вода, из неё — надпись и тени ----
+const DIVE = 1.5; // сек: вода поднимается через весь кадр
+const DIVE_LATE = 0.35; // сек: дотекает уже после конца эдита, чтобы не съесть последнее слово
+const OUT_FROM = 0.15; // сек после конца эдита: кадр уже чёрный, начинается концовка
+const DiveWave: React.FC<{ q: number; t: number; W: number; H: number; light: string }> = ({ q, t, W, H, light }) => {
+  const e = q * q * (3 - 2 * q);
+  const L = H * (1.08 - 1.75 * e); // где поверхность; ниже темнеет за 0.6 высоты
+  const A = H * 0.02 * (1 - 0.4 * q);
+  const pts = Array.from({ length: 41 }, (_, i) => {
+    const x = (i / 40) * W;
+    return `${x.toFixed(1)},${(L + A * (Math.sin((x / wide(W, H)) * 15 + t * 4.2) + 0.55 * Math.sin((x / wide(W, H)) * 31 - t * 5.6) + 0.8 * Math.sin((x / wide(W, H)) * 5 + t * 2.1))).toFixed(1)}`;
+  });
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0 }}>
+      <defs>
+        <linearGradient id="sil-dive" gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={L - A * 2} y2={L + H * 0.6}>
+          <stop offset="0" stopColor="#020304" stopOpacity={0.5} />
+          <stop offset="0.35" stopColor="#020304" stopOpacity={0.86} />
+          <stop offset="1" stopColor="#020202" stopOpacity={1} />
+        </linearGradient>
+      </defs>
+      <polygon points={`${pts.join(" ")} ${W},${H * 2.2} 0,${H * 2.2}`} fill="url(#sil-dive)" />
+      <polyline points={pts.join(" ")} fill="none" stroke={`rgba(${light},0.35)`} strokeWidth={H * 0.016} style={{ filter: `blur(${(H * 0.01).toFixed(1)}px)` }} />
+      <polyline points={pts.join(" ")} fill="none" stroke={`rgba(${light},0.75)`} strokeWidth={H * 0.0022} />
+    </svg>
+  );
+};
+// Время пепла: летит непрерывно, под водой тормозит (в «Под водой» потом всплывает, как пузырьки)
+const ashTime = (t: number, D: number, end: number) => {
+  const d = t - (D - DIVE * 0.6);
+  if (d <= 0) return t;
+  const k = 1.8; // сек торможения
+  const m = Math.min(d, k);
+  return t - (1 - end) * ((m * m) / (2 * k) + Math.max(0, d - k));
+};
+const OUT_GONE = 0.9; // сек: концовка тает
+const OUT_IN = 0.3; // сек темноты до надписи
+const Outro: React.FC<{ o: NonNullable<LyricsProps["outro"]>; t: number; W: number; H: number; gamma: Gamma; pic: BgPic | null; figure: boolean }> = ({ o, t, W, H, gamma, pic, figure }) => {
+  const { u, y: y0, narrow } = figBox(W, H);
+  const show = (at: number, len: number) => ease(clamp01((t - at) / len));
+  const water = o.look === "water";
+  const inside = o.look === "letters";
+  const rim = o.look === "rim";
+  const light = water ? "70,130,165" : gamma.light;
+  const lit = show(OUT_FROM, 1.6);
+  const word = show(OUT_IN + (inside ? 0 : 0.35), 0.8);
+  const date = show(OUT_IN + (inside ? 0.6 : 0.95), 0.8);
+  const gone = 1 - show(o.len - OUT_GONE, OUT_GONE - 0.05);
+  // надпись: «внутри букв» — крупно по центру, в остальных — ниже голов, поверх тёмных плеч
+  const fit = (W * (inside ? 0.84 : narrow ? 0.8 : 0.56)) / Math.max(20, textWidth(o.title, FONT, 100));
+  const fs = Math.min(100 * fit, u * (inside ? 0.5 : 0.3));
+  const fs2 = fs * (inside ? 0.3 : 0.4);
+  const sway = water ? 1 : 0;
+  const c = W / 2 - (narrow ? u * 0.05 : 0);
+  const men: ["a" | "b", number, number, number][] = [["a", c - (u * 2) / 9, 0.2, 1.27], ["b", c + (u * 14) / 75, 0.19, 1.2]];
+  const line = (text: string, size: number, k: number, id: string, seed: number) => (
+    <div style={{ fontFamily: FONT.family, fontWeight: FONT.weight, fontSize: size, lineHeight: 1.22, color: gamma.pale[0], whiteSpace: "pre", opacity: k, filter: `blur(${((1 - k) * W * 0.012).toFixed(1)}px) drop-shadow(0 0 ${(size * 0.1).toFixed(1)}px rgba(${gamma.pale[1]},0.3))`, letterSpacing: size * (id[0] === "d" ? 0.06 : 0.01) }}>
+      <Torn id={`sil-out-${id}`} fs={size} seed={seed} holes={id[0] !== "d"} />
+      <span style={{ display: "inline-block", transform: `scaleY(${TALL})`, filter: `url(#sil-out-${id})` }}>{text}</span>
+    </div>
+  );
+  // part: 0 — всё, 1 — только название, 2 — только дата (место то же)
+  const title = (part: number) => (
+    <div style={{ position: "absolute", left: 0, right: 0, top: inside ? H * 0.5 : y0 + u * 0.7, transform: `translateY(-50%) scale(${(1 + 0.008 * t).toFixed(4)})`, display: "flex", flexDirection: "column", alignItems: "center", gap: fs * 0.1 }}>
+      {line(o.title, fs, part === 2 ? 0 : word, `t${part}`, 11)}
+      {o.sub && line(o.sub, fs2, part === 1 ? 0 : date, `d${part}`, 23)}
+    </div>
+  );
+  // своя фигура из «Клипов» — вместо двух теней
+  const men2 = (extra: React.CSSProperties) => (!figure ? null : pic ? (
+    <AbsoluteFill style={extra}>
+      <Figure p={pic} W={W} H={H} />
+    </AbsoluteFill>
+  ) : men.map(([who, x, top, h], i) => (
+    <AbsoluteFill key={who} style={{ ...extra, translate: `${(sway * W * 0.006 * Math.sin(t * 0.9 + i * 2)).toFixed(1)}px ${(sway * H * (0.012 * t + 0.006 * Math.sin(t * 0.7 + i))).toFixed(1)}px`, rotate: `${(sway * 0.5 * Math.sin(t * 0.8 + i * 1.7)).toFixed(3)}deg` }}>
+      <Man who={who} x={x} top={top} h={h} W={W} H={H} />
+    </AbsoluteFill>
+  )));
+  return (
+    <AbsoluteFill style={{ background: "#020202", overflow: "hidden" }}>
+      <AbsoluteFill style={{ opacity: gone }}>
+        {!inside && !rim && (
+          <AbsoluteFill style={{ opacity: lit }}>
+            <AbsoluteFill style={{ background: water ? `radial-gradient(ellipse 70% 90% at 50% -8%, rgba(${light},0.75) 0%, rgba(${light},0.28) 45%, rgba(${light},0.03) 100%)` : `radial-gradient(ellipse ${narrow ? 75 : 42}% ${narrow ? 34 : 62}% at 50% ${((y0 + u * 0.36) / H) * 100}%, rgba(${light},0.62) 0%, rgba(${light},0.24) 45%, rgba(${light},0) 100%)` }} />
+            {water && Array.from({ length: 7 }, (_, i) => (
+              <div key={i} style={{ position: "absolute", left: W * (0.5 + (i - 3) * 0.1), top: -H * 0.1, width: W * (0.02 + 0.03 * rnd(`ray${i}`)), height: H * 1.1, transformOrigin: "50% 0", rotate: `${((3 - i) * 7 + 2.5 * Math.sin(t * 0.5 + i * 1.3)).toFixed(2)}deg`, background: `linear-gradient(rgba(170,215,230,${(0.2 + 0.12 * Math.sin(t * 0.8 + i * 2.1)).toFixed(3)}), rgba(170,215,230,0) 80%)`, filter: `blur(${(W * 0.009).toFixed(1)}px)` }} />
+            ))}
+            <Smoke src={smoke1} t={t} W={W} H={H} v={0.012} op={water ? 0.16 : 0.3} blend="screen" off={0.3} />
+          </AbsoluteFill>
+        )}
+        {!inside && men2({ opacity: rim ? lit : 1, filter: rim ? `brightness(0.3) drop-shadow(0 ${(-H * 0.0022).toFixed(1)}px ${(H * 0.0008).toFixed(1)}px rgba(${light},0.95)) drop-shadow(${(H * 0.0012).toFixed(1)}px 0 ${(H * 0.002).toFixed(1)}px rgba(${light},0.6))` : `brightness(0.4)` })}
+        {/* снизу тени тонут в темноте */}
+        {!inside && <AbsoluteFill style={{ background: `linear-gradient(transparent ${(((y0 + u * 0.6) / H) * 100).toFixed(1)}%, rgba(2,2,2,${water ? 0.6 : 0.9}) ${(((y0 + u) / H) * 100).toFixed(1)}%)` }} />}
+        {title(inside ? 1 : 0)}
+        {inside && <AbsoluteFill style={{ mixBlendMode: "multiply", opacity: 0.74, translate: `0px ${(-H * 0.02).toFixed(1)}px` }}>{men2({})}</AbsoluteFill>}
+        {inside && title(2)}
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
 type SubProps = { lyrics: LyricsProps; duration: number; audioSrc: string | null; audioStart: number; beats?: number[] };
 export const SilhouettePassVideo: React.FC<SubProps> = (p) => <SilhouetteVideo {...p} pass />;
 
 export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   lyrics,
-  duration,
+  duration: whole,
   audioSrc,
   audioStart,
   beats = [],
   pass = false,
 }) => {
   useOwnFonts();
+  const outro = lyrics.outro ?? null;
+  const duration = whole - (outro?.len ?? 0); // сам эдит; дальше — концовка
   const frame = useCurrentFrame();
   const { fps, width: W, height: H } = useVideoConfig();
   const t = frame / fps;
@@ -707,7 +816,9 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const hit = pp >= 1 && t < dropAt + HIT_LEN ? Math.pow(1 - (t - dropAt) / HIT_LEN, 2) : 0;
 
   const flick = 1 + 0.06 * (rnd(`sil-fl${Math.floor(frame / 2)}`) - 0.5);
-  const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
+  // с концовкой вместо затемнения — погружение: dive 0 → 1 к концу эдита
+  const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, outro ? 0 : (lyrics.fadeOut ?? 0));
+  const dive = outro ? clamp01((t - (duration + DIVE_LATE - DIVE)) / DIVE) : 0;
   // фон: пока новый проявляется, под ним ещё прошлый
   const backdrop = (x: Shot | null, n: string, op: number) => {
     const sc = x?.sc ?? schemes[1];
@@ -746,6 +857,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   return (
     <Nod.Provider value={{ on: lyrics.nod !== false, beats, dropAt: pass ? dropAt : 0 }}>
     <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
+      <AbsoluteFill style={dive > 0.02 ? { filter: `blur(${(dive * dive * Math.min(W, H) * 0.014).toFixed(1)}px)`, scale: (1 + 0.05 * dive * dive).toFixed(4) } : undefined}>
       {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
       <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
         {before && m < 1 && backdrop(before, "p", 1)}
@@ -776,12 +888,20 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
           <div key={j} style={{ position: "absolute", left: 0, right: 0, top: y * H, height: Math.max(1.5, H * 0.004), background: `rgba(${gamma.line},0.55)` }} />
         ))}
       </AbsoluteFill>
-      {!off.has("haze") && <Gloaming t={t} W={W} H={H} />}
+      {!off.has("haze") && <Gloaming t={t} W={W} H={H} ash={!outro} />}
+      </AbsoluteFill>
+      {dive > 0 && t < duration + OUT_FROM && <DiveWave q={dive} t={t} W={W} H={H} light={outro!.look === "water" ? "120,185,215" : gamma.light} />}
+      {outro && t >= duration + OUT_FROM && <Outro o={outro} t={t - duration} W={W} H={H} gamma={gamma} pic={pic?.cut ? pic : null} figure={!off.has("figure")} />}
+      {outro && !off.has("haze") && (
+        <AbsoluteFill style={{ opacity: clamp01(t / ASH_IN) * clamp01((whole - t) / OUT_GONE) }}>
+          <Ash t={ashTime(t, duration, outro.look === "water" ? -0.5 : 0.35)} W={W} H={H} />
+        </AbsoluteFill>
+      )}
       <Grain W={W} H={H} frame={frame} opacity={0.28} freq={0.8} id="sil-grain" />
       <Vignette k={0.7} />
       {hit > 0 && <AbsoluteFill style={{ background: "#fff1dc", opacity: 0.6 * hit }} />}
       {dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
-      <LyricsAudio src={audioSrc} start={audioStart} duration={duration} fadeOut={lyrics.fadeOut ?? 0} />
+      <LyricsAudio src={outro?.audio ?? audioSrc} start={outro?.audio ? 0 : audioStart} duration={whole} fadeOut={lyrics.fadeOut ?? 0} />
     </AbsoluteFill>
     </Nod.Provider>
   );

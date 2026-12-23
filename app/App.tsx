@@ -8,7 +8,7 @@ import {
   FPS,
   Look,
 } from "../remotion/BeatVideo";
-import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_GAMMAS, SIL_SWAPS, toLines } from "../remotion/Lyrics";
+import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_GAMMAS, SIL_SWAPS, SIL_OUTROS, OUTRO_LEN, toLines } from "../remotion/Lyrics";
 import { Analysis, Drop, SPEC_BANDS, analyzeTrack, findDrops, suggestStart } from "./beats";
 import { Clip, alternativeMoment, beatSnap, buildSegments, goodMoments, snapMoment } from "./plan";
 import { AiStatus, Assistant, ChatMsg } from "./Assistant";
@@ -110,6 +110,9 @@ export type Settings = {
   lyricsTint: string; // «Титры» → «Психея»: цвет (blue | blood | emerald | sepia)
   lyricsSwap: string; // «Титры» → «Силуэт»: как меняются слова (SIL_SWAPS)
   lyricsGamma: string; // «Силуэт»: цветовая гамма (SIL_GAMMAS)
+  lyricsOutro: string; // «Силуэт»: концовка с надписью (SIL_OUTROS), off — нет
+  lyricsOutroTitle: string;
+  lyricsOutroSub: string;
   lyricsArt: boolean; // «Силуэт»: мрачные картинки на фоне (archive.org)
   lyricsNod: boolean; // «Силуэт»: тени качаются в бит
   lyricsSub: string; // «Титры»: подстиль ("" — обычные, "psyche" — Психея; список — TITRY_SUBS в editStyles.ts)
@@ -242,6 +245,9 @@ const DEFAULTS: Settings = {
   lyricsTint: "bw",
   lyricsSwap: "cut",
   lyricsGamma: "blood",
+  lyricsOutro: "off",
+  lyricsOutroTitle: "AKEDIA",
+  lyricsOutroSub: "25.01",
   lyricsArt: true,
   lyricsNod: true,
   rate: RATE_DEFAULTS,
@@ -1047,6 +1053,30 @@ export const App: React.FC = () => {
   const [passByTrack, setPassByTrack] = useState<Record<string, number>>(() => load("passByTrack", {}));
   useEffect(() => save("passByTrack", passByTrack), [passByTrack]);
   const passOwn = track ? passByTrack[track.name] : undefined;
+  // Концовка «Силуэта»: ролик длиннее на OUTRO_LEN, звук к концу уходит под воду (сервер: water.mjs)
+  const outroOn = lyricsMode && sil && s.lyricsOutro !== "off" && !!s.lyricsOutroTitle.trim();
+  const waterKey = outroOn && track ? `${track.url}|${start.toFixed(3)}|${length.toFixed(3)}` : "";
+  const [waterAudio, setWaterAudio] = useState({ key: "", url: "" });
+  useEffect(() => {
+    if (!waterKey || !track) return;
+    let gone = false;
+    // кусок двигают мышкой — считаем, когда остановились
+    const id = window.setTimeout(async () => {
+      try {
+        const q = await fetch("/api/water", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: track.url, start, main: length, len: OUTRO_LEN }) });
+        const d = await q.json();
+        if (!gone && d.url) setWaterAudio({ key: waterKey, url: d.url });
+      } catch {
+        /* в предпросмотре останется обычный звук, при экспорте сервер попробует ещё раз */
+      }
+    }, 500);
+    return () => {
+      gone = true;
+      window.clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waterKey]);
+  const waterUrl = waterKey && waterAudio.key === waterKey ? waterAudio.url : undefined;
   const passManual = passOwn !== undefined && passOwn > start + 0.5 && passOwn <= start + length;
   const passDrop = useMemo(() => {
     if (!passMode || !analysis) return undefined;
@@ -1523,6 +1553,7 @@ export const App: React.FC = () => {
             swap: s.lyricsSwap,
             gamma: s.lyricsGamma,
             nod: s.lyricsNod,
+            outro: outroOn ? { title: s.lyricsOutroTitle.trim(), sub: s.lyricsOutroSub.trim(), look: s.lyricsOutro, len: OUTRO_LEN, audio: waterUrl } : null,
             trans: s.lyricsSub === "objects" ? trans : undefined,
             // режиссура руками: строки, эффекты и камера (время — от начала ролика)
             dirs: layout.dir,
@@ -1531,7 +1562,7 @@ export const App: React.FC = () => {
             off: (s.lyricsOff ?? []).filter((k) => (OFF_PARTS[s.lyricsSub] ?? []).some(([x]) => x === k)),
           }
         : null,
-      ...(lyricsMode ? { duration: length, audioStart: start, segments: [], plate: null, introLen: 0 } : {}),
+      ...(lyricsMode ? { duration: length + (outroOn ? OUTRO_LEN : 0), audioStart: start, segments: [], plate: null, introLen: 0 } : {}),
       // «Оценка трека»: свой ролик — карточка с обложкой поверх тёмного фона и нарезки в бит
       ...(ratingMode && ratePiece && track
         ? {
@@ -1559,7 +1590,7 @@ export const App: React.FC = () => {
           }
         : {}),
     };
-  }, [passDrop, clips, beats, start, length, s, track, analysis, cover, lyricsMode, laidWords, layout, edits, trans, ratingMode, ratePiece, ratingLib]);
+  }, [outroOn, waterUrl, passDrop, clips, beats, start, length, s, track, analysis, cover, lyricsMode, laidWords, layout, edits, trans, ratingMode, ratePiece, ratingLib]);
 
   // Предпросмотр в половинном размере: фильтры (искажение, рваные кадры) в 4 раза легче,
   // не тормозит. Готовый mp4 рендерится в полном размере
@@ -2618,6 +2649,35 @@ export const App: React.FC = () => {
                           </button>
                         ))}
                       </div>
+                    </>
+                  )}
+                  {sil && (
+                    <>
+                      <span className="label">Концовка</span>
+                      <div className="lyrAnims">
+                        {SIL_OUTROS.map((x) => (
+                          <button
+                            key={x.key}
+                            className={`lyrAnim ${s.lyricsOutro === x.key ? "on" : ""}`}
+                            aria-pressed={s.lyricsOutro === x.key}
+                            onClick={() => {
+                              set("lyricsOutro", x.key);
+                              // сразу показываем: погружение и надпись
+                              playerRef.current?.seekTo(Math.max(0, Math.round((length - 2) * FPS)));
+                              playerRef.current?.play();
+                            }}
+                          >
+                            <b>{x.label}</b>
+                            <span>{x.hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {s.lyricsOutro !== "off" && (
+                        <div className="outroText">
+                          <input value={s.lyricsOutroTitle} aria-label="Название в концовке" placeholder="Название" maxLength={24} onChange={(e) => set("lyricsOutroTitle", e.target.value)} />
+                          <input value={s.lyricsOutroSub} aria-label="Дата в концовке" placeholder="Дата или пусто" maxLength={16} onChange={(e) => set("lyricsOutroSub", e.target.value)} />
+                        </div>
+                      )}
                     </>
                   )}
                   {autoSub && (
