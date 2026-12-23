@@ -37,9 +37,10 @@ import { ShareVideo } from "./Share";
 
 type Track = { name: string; url: string };
 const TAP_GAP = 650; // мс между нажатиями, чтобы они считались одним двойным/тройным кликом (тап по тачпаду медленнее)
-type Format = "9:16" | "1:1" | "16:9" | "4:3";
+type Format = "9:16" | "4:5" | "1:1" | "4:3" | "16:9";
 export type Settings = {
   format: Format;
+  formatOwn: boolean; // формат выбран руками — подстиль его больше не меняет
   length: number;
   start: number;
   cutEvery: number;
@@ -152,12 +153,23 @@ type Job = { status: string; progress: number; url: string | null; error: string
 
 const SIZES: Record<Format, [number, number]> = {
   "9:16": [1080, 1920],
+  "4:5": [1080, 1350], // пост в Instagram
   "1:1": [1080, 1080],
   "16:9": [1920, 1080],
   "4:3": [1440, 1080], // как старая камера / VHS — у подстилей «Титров» по референсам
 };
 
+// Кнопки формата под роликом
+const FORMATS: [Format, string][] = [
+  ["9:16", "TikTok, Reels, Shorts"],
+  ["4:5", "пост в Instagram"],
+  ["1:1", "квадрат"],
+  ["4:3", "как старая плёнка"],
+  ["16:9", "YouTube, широкий"],
+];
+
 const DEFAULTS: Settings = {
+  formatOwn: false,
   format: "1:1",
   length: 0,
   start: 0,
@@ -259,7 +271,7 @@ const B = (label: string, help: string): AiRule => ({ label, help, bool: true })
 const LOOKS = ["normal", "contrast", "bw", "film", "glow", "outline", "xerox", "ice", "cosmos", "washed", "redglow", "cinema"] as const;
 
 const AI_SETTINGS: Record<string, AiRule> = {
-  format: { label: "Форма кадра", help: "формат ролика", opts: ["9:16", "1:1", "16:9", "4:3"] },
+  format: { label: "Форма кадра", help: "формат ролика", opts: ["9:16", "4:5", "1:1", "4:3", "16:9"] },
   length: { label: "Длина ролика", help: "длина ролика в секундах, 0 — по дропу", opts: [0, 7, 10, 15, 30, 60] },
   cutEvery: { label: "Как часто меняются клипы (раз в N битов)", help: "менять клип раз в N битов", opts: [1, 2, 4, 8] },
   look: {
@@ -1833,6 +1845,7 @@ export const App: React.FC = () => {
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [w, h] = SIZES[s.format];
+  const pickFormat = (format: Format) => setS((p) => ({ ...p, format, formatOwn: true }));
   const styleOn = (p: Partial<Settings>) => (Object.keys(p) as (keyof Settings)[]).every((k) => s[k] === p[k]);
   const effectsOn = FX_GROUPS.flatMap((g) => g.items).filter((it) => s[it.key]).length;
   const pickOn = [s.tempoSync, s.bestMoment, s.matchCuts, s.once, s.outro].filter(Boolean).length;
@@ -2523,7 +2536,7 @@ export const App: React.FC = () => {
                         className={`lyrAnim ${s.lyricsSub === (st.preset.lyricsSub ?? "") ? "on" : ""}`}
                         title={st.tagline}
                         onClick={() => {
-                          setS((p) => ({ ...p, ...st.preset }));
+                          setS((p) => ({ ...p, ...st.preset, ...(p.formatOwn ? { format: p.format } : {}) }));
                           previewLine();
                         }}
                       >
@@ -2930,11 +2943,12 @@ export const App: React.FC = () => {
                     value={s.format}
                     options={[
                       ["9:16", "Высокий"],
+                      ["4:5", "4:5"],
                       ["1:1", "Квадрат"],
+                      ["4:3", "4:3"],
                       ["16:9", "Широкий"],
-                      ["4:3", "Плёнка 4:3"],
                     ]}
-                    onChange={(v) => set("format", v)}
+                    onChange={pickFormat}
                   />
                 </div>
               </div>
@@ -3207,7 +3221,18 @@ export const App: React.FC = () => {
           {canRender && (
             <div className="chips">
               <span>{props.duration.toFixed(1)} с</span>
-              <span>{s.format}</span>
+              {ratingMode ? (
+                <span>9:16</span>
+              ) : (
+                <div className="fmts" role="group" aria-label="Формат видео">
+                  {FORMATS.map(([f, hint]) => (
+                    <button key={f} className={s.format === f ? "on" : ""} aria-pressed={s.format === f} title={hint} onClick={() => pickFormat(f)}>
+                      <i style={{ aspectRatio: f.replace(":", " / "), [SIZES[f][0] > SIZES[f][1] ? "width" : "height"]: 13 }} />
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              )}
               <span>{resLabel}</span>
               <span>{ropts.fps} fps</span>
               {analysis && <span>{Math.round(analysis.bpm * s.tempo)} BPM</span>}

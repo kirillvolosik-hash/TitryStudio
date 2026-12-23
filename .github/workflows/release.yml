@@ -216,4 +216,10 @@ jobs:
           ls -laR out
           NOTES=$(awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)
           [ -n "$NOTES" ] || NOTES="Новая версия «Титров»."
+          # выпуск уже есть (Mac собрали позже, перезапуском) — докладываем только Mac, latest-mac.yml последним
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" out/mac/*.dmg out/mac/*.zip out/mac/*.blockmap
+            gh release upload "v$V" out/mac/latest-mac.yml
+            exit 0
+          fi
           gh release create "v$V" out/*/* --target "$GITHUB_SHA" --title "Титры $V" --notes "$NOTES" --latest

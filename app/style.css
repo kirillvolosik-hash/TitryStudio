@@ -3433,3 +3433,14 @@ html[data-touch] .lyrTick { width: 6px; }
 /* «Силуэт» → «Цвета»: полоска гаммы под названием */
 .gamDots { display: flex; gap: 3px; margin-top: 7px; }
 .gamDots i { flex: 1; height: 8px; border-radius: 3px; border: 1px solid rgba(var(--ink-rgb), 0.18); }
+
+/* Формат видео — кнопки под роликом */
+.chips { align-items: center; }
+.fmts { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.fmts button {
+  display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 0; border-radius: 999px; background: none;
+  color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fmts button i { display: block; border: 1.5px solid currentColor; border-radius: 2px; box-sizing: border-box; }
+.fmts button:hover { color: var(--text); }
+.fmts button.on { background: var(--accent); color: var(--on); font-weight: 600; }

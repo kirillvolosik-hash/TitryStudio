@@ -277,7 +277,7 @@ const BgTex: React.FC<{ W: number; H: number; kind: Kind; dirt: string; seed: nu
   return (
     <svg width={W} height={H} style={{ position: "absolute", inset: 0, mixBlendMode: blend as React.CSSProperties["mixBlendMode"], opacity: op as number }}>
       <filter id={id} x="0" y="0" width="100%" height="100%">
-        <feTurbulence type="fractalNoise" baseFrequency={`${(2.2 / W).toFixed(5)} ${(3.4 / H).toFixed(5)}`} numOctaves={5} seed={seed} />
+        <feTurbulence type="fractalNoise" baseFrequency={`${(2.2 / wide(W, H)).toFixed(5)} ${(3.4 / H).toFixed(5)}`} numOctaves={5} seed={seed} />
         <feColorMatrix type="matrix" values={`0 0 0 0 ${r}  0 0 0 0 ${g}  0 0 0 0 ${bl}  ${k} 0 0 0 ${b}`} />
       </filter>
       <rect x={-W * 0.05 + shift} y={0} width={W * 1.1} height={H} filter={`url(#${id})`} />
@@ -307,8 +307,8 @@ const Slices: React.FC<{ id: string; W: number; H: number; k: number; seed: numb
 // Вариант «плечом к плечу + проход» выбрал Кирилл. Одинаково в студии и в TitryStudio
 // neck — где сгибается шея: x0..x1 — её края, y — низ волос, до y + 34 голова заходит на тело (шва не видно)
 const MAN = {
-  a: { src: duoA, w: 549, h: 1302, head: 224, neck: { x0: 145, x1: 290, y: 203 }, seed: 3 },
-  b: { src: duoB, w: 861, h: 1570, head: 366, neck: { x0: 262, x1: 470, y: 330 }, seed: 8 },
+  a: { src: duoA, w: 549, h: 1302, head: 224, neck: { x0: 145, x1: 290, y: 203 }, feet: [169, 429] as const, seed: 3 },
+  b: { src: duoB, w: 861, h: 1570, head: 366, neck: { x0: 262, x1: 470, y: 330 }, feet: [51, 704] as const, seed: 8 },
 };
 // «Тени качаются в бит» (Кирилл выбрал из пяти движений 2026-12-23): голова падает ровно на бит, плечи — через один.
 // lyrics.nod === false — стоят неподвижно
@@ -328,10 +328,19 @@ const useNod = (who: "a" | "b") => {
     ? { rot: 1.9 * lr, nod: 5 - 17 * down, dy: 0.018 * down, hy: 0.004 * down, hs: 1 }
     : { rot: -1.9 * lr, nod: 6.5 * lr, dy: 0.018 * down, hy: 0.013 * down, hs: 1 - 0.07 * down };
 };
-// x — середина головы (доля ширины), top — макушка, h — рост вырезки (доли высоты кадра)
+// Стиль придуман под 16:9. В других форматах рисуем его в таком же «кадре» и вписываем, а не растягиваем:
+// figBox — мерка для теней (u — «высота кадра» для них, y — откуда её отсчитывать): в узком кадре — от ширины, чтобы оба
+// влезли и не закрыли слова; wide — ширина 16:9 для фона, дыма и пятен: лишнее по бокам обрезается. В 16:9 всё как было
+const figBox = (W: number, H: number) => {
+  const u = Math.min(H, W * 0.85);
+  return { u, y: (H - u) / 2, narrow: W < u * 1.2 };
+};
+const wide = (W: number, H: number) => Math.max(W, (H * 16) / 9);
+// x — середина головы (пиксели), top — макушка, h — рост вырезки (доли мерки u)
 const Man: React.FC<{ who: "a" | "b"; x: number; top: number; h: number; W: number; H: number; flip?: boolean; op?: number }> = ({ who, x, top, h, W, H, flip, op = 1 }) => {
   const m = MAN[who];
-  const k = (h * H) / m.h;
+  const { u, y: y0 } = figBox(W, H);
+  const k = (h * u) / m.h;
   const { x0, x1, y } = m.neck;
   const pose = useNod(who);
   const q = flip ? STILL : pose; // прохожий идёт сам
@@ -342,8 +351,8 @@ const Man: React.FC<{ who: "a" | "b"; x: number; top: number; h: number; W: numb
     <div
       style={{
         position: "absolute",
-        left: x * W - (flip ? m.w - m.head : m.head) * k,
-        top: top * H,
+        left: x - (flip ? m.w - m.head : m.head) * k,
+        top: y0 + top * u,
         width: m.w * k,
         height: m.h * k,
         scale: flip ? "-1 1" : undefined,
@@ -358,6 +367,8 @@ const Man: React.FC<{ who: "a" | "b"; x: number; top: number; h: number; W: numb
           transform: `translateY(${px(q.dy * m.h)}) rotate(${q.rot.toFixed(3)}deg)`,
         }}
       >
+        {/* в высоком кадре вырезка кончается раньше низа — тело просто продолжается */}
+        <div style={{ position: "absolute", top: "99.5%", left: px(m.feet[0]), width: px(m.feet[1] - m.feet[0]), height: "60%", background: "#060606" }} />
         <Img src={m.src} style={{ ...img, clipPath: poly([[0, y], [m.w, y], [m.w, m.h], [0, m.h]]) }} />
         <Img
           src={m.src}
@@ -373,12 +384,16 @@ const Man: React.FC<{ who: "a" | "b"; x: number; top: number; h: number; W: numb
   );
 };
 // alone — до дропа в «проходе»: второй один по центру; первый проходит мимо камеры и с дропа встаёт рядом
-const Duo: React.FC<{ W: number; H: number; alone: boolean }> = ({ W, H, alone }) => (
-  <AbsoluteFill>
-    {!alone && <Man who="a" x={0.375} top={0.2} h={1.27} op={0.86} W={W} H={H} />}
-    <Man who="b" x={alone ? 0.5 : 0.605} top={0.19} h={1.2} W={W} H={H} />
-  </AbsoluteFill>
-);
+const Duo: React.FC<{ W: number; H: number; alone: boolean }> = ({ W, H, alone }) => {
+  const { u, narrow } = figBox(W, H);
+  const c = W / 2 - (narrow && !alone ? u * 0.05 : 0); // в узком кадре чуть левее, иначе локоть второго режется краем
+  return (
+    <AbsoluteFill>
+      {!alone && <Man who="a" x={c - (u * 2) / 9} top={0.2} h={1.27} op={0.86} W={W} H={H} />}
+      <Man who="b" x={alone ? c : c + (u * 14) / 75} top={0.19} h={1.2} W={W} H={H} />
+    </AbsoluteFill>
+  );
+};
 
 // Плотность фигуры поверх букв. Было 0.9 — чёрные буквы на красном терялись, Кирилл попросил чуть прозрачнее
 const FIG_OP = 0.68;
@@ -400,12 +415,14 @@ const HIT_LEN = 0.45; // сек: вспышка на дропе
 // Выбор Кирилла 2026-12-23 из пяти: пепел (чуть прозрачный) + еле заметный «холодный мрак». Не усиливать
 // Дым — бесшовная текстура, две копии подряд едут вбок
 const Smoke: React.FC<{ src: string; t: number; W: number; H: number; v: number; z?: number; y?: number; op: number; black?: boolean; blend?: React.CSSProperties["mixBlendMode"]; off?: number }> = ({ src, t, W, H, v, z = 1.3, y = 0, op, black, blend = "normal", off = 0 }) => {
-  const w = Math.round(W * z);
-  const x = Math.round(((((t * v + off) * W) % w) + w) % w);
+  const Wc = wide(W, H);
+  const w = Math.round(Wc * z);
+  const x = Math.round(((((t * v + off) * Wc) % w) + w) % w);
+  const dx = (W - Wc) / 2;
   return (
     <AbsoluteFill style={{ opacity: op, mixBlendMode: blend, overflow: "hidden", filter: black ? "brightness(0)" : undefined }}>
       {[-1, 0].map((i) => (
-        <Img key={i} src={src} style={{ position: "absolute", left: x + i * w, top: y * H, width: w, height: H * z, maxWidth: "none" }} />
+        <Img key={i} src={src} style={{ position: "absolute", left: dx + x + i * w, top: y * H, width: w, height: H * z, maxWidth: "none" }} />
       ))}
     </AbsoluteFill>
   );
@@ -474,7 +491,7 @@ const Passing: React.FC<{ W: number; H: number; x: number; p: number; light: str
             : `blur(${(W * 0.0045).toFixed(1)}px)`,
         }}
       >
-        {pic ? <Figure p={pic} W={W} H={H} /> : <Man who="a" x={0.6} top={0} h={2.35} flip W={W} H={H} />}
+        {pic ? <Figure p={pic} W={W} H={H} /> : <Man who="a" x={W * 0.6} top={0} h={2.35} flip W={W} H={H} />}
       </AbsoluteFill>
     </>
   );
@@ -668,7 +685,12 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
               maskImage: "radial-gradient(ellipse at 50% 50%, #000 45%, transparent 85%)",
             }}
           >
-            {bgPic ? <Pic p={bgPic} style={{ filter: "grayscale(1) contrast(1.2) brightness(0.8)" }} /> : <Gloom kind={gloom} t={t} W={W} H={H} />}
+            {bgPic ? <Pic p={bgPic} style={{ filter: "grayscale(1) contrast(1.2) brightness(0.8)" }} /> : (
+              // фонарь у «дождя» стоит справа — в узком кадре сдвигаем обрезку к нему
+              <div style={{ position: "absolute", top: 0, left: (W - wide(W, H)) * (gloom === "rain" ? 0.9 : 0.5), width: wide(W, H), height: H }}>
+                <Gloom kind={gloom} t={t} W={wide(W, H)} H={H} />
+              </div>
+            )}
           </AbsoluteFill>
         )}
       </AbsoluteFill>
