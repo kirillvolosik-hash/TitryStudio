@@ -548,36 +548,13 @@ const Passing: React.FC<{ W: number; H: number; x: number; p: number; light: str
   );
 };
 
-// ---- Концовка (Кирилл, 2026-12-23): звук уходит под воду, кадр накрывает тёмная вода, из неё — надпись и тени ----
-const DIVE = 1.5; // сек: вода поднимается через весь кадр
-const DIVE_LATE = 0.35; // сек: дотекает уже после конца эдита, чтобы не съесть последнее слово
+// ---- Концовка (Кирилл, 2026-12-23): звук уходит под воду, кадр просто темнеет, из черноты — надпись и тени ----
+// (Переход «тёмная вода с волной» Кирилл забраковал — только затемнение, без эффектов.)
+const DIM = 1.2; // сек: затемнение
 const OUT_FROM = 0.15; // сек после конца эдита: кадр уже чёрный, начинается концовка
-const DiveWave: React.FC<{ q: number; t: number; W: number; H: number; light: string }> = ({ q, t, W, H, light }) => {
-  const e = q * q * (3 - 2 * q);
-  const L = H * (1.08 - 1.75 * e); // где поверхность; ниже темнеет за 0.6 высоты
-  const A = H * 0.02 * (1 - 0.4 * q);
-  const pts = Array.from({ length: 41 }, (_, i) => {
-    const x = (i / 40) * W;
-    return `${x.toFixed(1)},${(L + A * (Math.sin((x / wide(W, H)) * 15 + t * 4.2) + 0.55 * Math.sin((x / wide(W, H)) * 31 - t * 5.6) + 0.8 * Math.sin((x / wide(W, H)) * 5 + t * 2.1))).toFixed(1)}`;
-  });
-  return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0 }}>
-      <defs>
-        <linearGradient id="sil-dive" gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={L - A * 2} y2={L + H * 0.6}>
-          <stop offset="0" stopColor="#020304" stopOpacity={0.5} />
-          <stop offset="0.35" stopColor="#020304" stopOpacity={0.86} />
-          <stop offset="1" stopColor="#020202" stopOpacity={1} />
-        </linearGradient>
-      </defs>
-      <polygon points={`${pts.join(" ")} ${W},${H * 2.2} 0,${H * 2.2}`} fill="url(#sil-dive)" />
-      <polyline points={pts.join(" ")} fill="none" stroke={`rgba(${light},0.35)`} strokeWidth={H * 0.016} style={{ filter: `blur(${(H * 0.01).toFixed(1)}px)` }} />
-      <polyline points={pts.join(" ")} fill="none" stroke={`rgba(${light},0.75)`} strokeWidth={H * 0.0022} />
-    </svg>
-  );
-};
 // Время пепла: летит непрерывно, под водой тормозит (в «Под водой» потом всплывает, как пузырьки)
 const ashTime = (t: number, D: number, end: number) => {
-  const d = t - (D - DIVE * 0.6);
+  const d = t - (D - DIM * 0.75);
   if (d <= 0) return t;
   const k = 1.8; // сек торможения
   const m = Math.min(d, k);
@@ -816,9 +793,8 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const hit = pp >= 1 && t < dropAt + HIT_LEN ? Math.pow(1 - (t - dropAt) / HIT_LEN, 2) : 0;
 
   const flick = 1 + 0.06 * (rnd(`sil-fl${Math.floor(frame / 2)}`) - 0.5);
-  // с концовкой вместо затемнения — погружение: dive 0 → 1 к концу эдита
-  const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, outro ? 0 : (lyrics.fadeOut ?? 0));
-  const dive = outro ? clamp01((t - (duration + DIVE_LATE - DIVE)) / DIVE) : 0;
+  // с концовкой затемнение своё: чернеет к её началу, пепел остаётся поверх
+  const dark = Math.max(fadeDark(t, duration, lyrics.fadeIn ?? 0, outro ? 0 : (lyrics.fadeOut ?? 0)), outro ? ease(clamp01((t - (duration + OUT_FROM - DIM)) / DIM)) : 0);
   // фон: пока новый проявляется, под ним ещё прошлый
   const backdrop = (x: Shot | null, n: string, op: number) => {
     const sc = x?.sc ?? schemes[1];
@@ -857,7 +833,6 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   return (
     <Nod.Provider value={{ on: lyrics.nod !== false, beats, dropAt: pass ? dropAt : 0 }}>
     <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
-      <AbsoluteFill style={dive > 0.02 ? { filter: `blur(${(dive * dive * Math.min(W, H) * 0.014).toFixed(1)}px)`, scale: (1 + 0.05 * dive * dive).toFixed(4) } : undefined}>
       {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
       <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
         {before && m < 1 && backdrop(before, "p", 1)}
@@ -889,8 +864,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
         ))}
       </AbsoluteFill>
       {!off.has("haze") && <Gloaming t={t} W={W} H={H} ash={!outro} />}
-      </AbsoluteFill>
-      {dive > 0 && t < duration + OUT_FROM && <DiveWave q={dive} t={t} W={W} H={H} light={outro!.look === "water" ? "120,185,215" : gamma.light} />}
+      {outro && dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
       {outro && t >= duration + OUT_FROM && <Outro o={outro} t={t - duration} W={W} H={H} gamma={gamma} pic={pic?.cut ? pic : null} figure={!off.has("figure")} />}
       {outro && !off.has("haze") && (
         <AbsoluteFill style={{ opacity: clamp01(t / ASH_IN) * clamp01((whole - t) / OUT_GONE) }}>
@@ -900,7 +874,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
       <Grain W={W} H={H} frame={frame} opacity={0.28} freq={0.8} id="sil-grain" />
       <Vignette k={0.7} />
       {hit > 0 && <AbsoluteFill style={{ background: "#fff1dc", opacity: 0.6 * hit }} />}
-      {dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
+      {!outro && dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
       <LyricsAudio src={outro?.audio ?? audioSrc} start={outro?.audio ? 0 : audioStart} duration={whole} fadeOut={lyrics.fadeOut ?? 0} />
     </AbsoluteFill>
     </Nod.Provider>
