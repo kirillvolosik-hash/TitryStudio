@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
 import { Video } from "@remotion/media";
-import { BgPic, EARLY, LyricWord, LyricsAudio, LyricsProps, fadeDark, textWidth, toLines, useOwnFonts } from "./Lyrics";
+import { BgPic, EARLY, beatPos, LyricWord, LyricsAudio, LyricsProps, fadeDark, textWidth, toLines, useOwnFonts } from "./Lyrics";
 import { useOff } from "./director";
 import { Gloom, GLOOMS } from "./Gloom";
 import duoA from "./assets/duo-a.png";
@@ -228,25 +228,71 @@ const Slices: React.FC<{ id: string; W: number; H: number; k: number; seed: numb
 // ---- Кирилл с другом ----
 // Тени вырезаны из их фото (2026-12-23): a — со спины, профиль влево; b — лицом, рука на поясе.
 // Вариант «плечом к плечу + проход» выбрал Кирилл. Одинаково в студии и в TitryStudio
-const MAN = { a: { src: duoA, w: 549, h: 1302, head: 224 }, b: { src: duoB, w: 861, h: 1570, head: 366 } };
+// neck — где сгибается шея: x0..x1 — её края, y — низ волос, до y + 34 голова заходит на тело (шва не видно)
+const MAN = {
+  a: { src: duoA, w: 549, h: 1302, head: 224, neck: { x0: 145, x1: 290, y: 203 }, seed: 3 },
+  b: { src: duoB, w: 861, h: 1570, head: 366, neck: { x0: 262, x1: 470, y: 330 }, seed: 8 },
+};
+// «Тени качаются в бит» (Кирилл выбрал из пяти движений 2026-12-23): голова падает ровно на бит, плечи — через один.
+// lyrics.nod === false — стоят неподвижно
+const Nod = React.createContext<{ on: boolean; beats: number[]; dropAt: number }>({ on: false, beats: [], dropAt: 0 });
+const STILL = { rot: 0, nod: 0, dy: 0, hy: 0, hs: 1 };
+// rot, nod — наклон тела и головы, градусы; dy, hy — насколько приседают тело и голова, доли роста; hs — сжатие головы по высоте
+const useNod = (who: "a" | "b") => {
+  const { on, beats, dropAt } = React.useContext(Nod);
+  const t = useCurrentFrame() / useVideoConfig().fps;
+  if (!on || beats.length < 2) return STILL;
+  // быстрый темп (от 150) — кивают через бит, иначе голова дёргается; дроп всегда приходится на кивок
+  const step = (beats[beats.length - 1] - beats[0]) / (beats.length - 1) < 0.4 ? 2 : 1;
+  const beat = (beatPos(t, beats) - Math.round(beatPos(dropAt, beats))) / step;
+  const down = Math.pow(0.5 + 0.5 * Math.cos((beat - (who === "a" ? 0 : 0.05)) * Math.PI * 2), 1.6);
+  const lr = Math.cos(beat * Math.PI);
+  return who === "a"
+    ? { rot: 1.9 * lr, nod: 5 - 17 * down, dy: 0.018 * down, hy: 0.004 * down, hs: 1 }
+    : { rot: -1.9 * lr, nod: 6.5 * lr, dy: 0.018 * down, hy: 0.013 * down, hs: 1 - 0.07 * down };
+};
 // x — середина головы (доля ширины), top — макушка, h — рост вырезки (доли высоты кадра)
 const Man: React.FC<{ who: "a" | "b"; x: number; top: number; h: number; W: number; H: number; flip?: boolean; op?: number }> = ({ who, x, top, h, W, H, flip, op = 1 }) => {
   const m = MAN[who];
   const k = (h * H) / m.h;
+  const { x0, x1, y } = m.neck;
+  const pose = useNod(who);
+  const q = flip ? STILL : pose; // прохожий идёт сам
+  const px = (v: number) => `${(v * k).toFixed(2)}px`;
+  const poly = (pts: [number, number][]) => `polygon(${pts.map(([a, b]) => `${px(a)} ${px(b)}`).join(",")})`;
+  const img: React.CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none" };
   return (
-    <Img
-      src={m.src}
+    <div
       style={{
         position: "absolute",
         left: x * W - (flip ? m.w - m.head : m.head) * k,
         top: top * H,
         width: m.w * k,
         height: m.h * k,
-        maxWidth: "none",
         scale: flip ? "-1 1" : undefined,
         opacity: op,
       }}
-    />
+    >
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          transformOrigin: `${px(m.head)} 100%`,
+          transform: `translateY(${px(q.dy * m.h)}) rotate(${q.rot.toFixed(3)}deg)`,
+        }}
+      >
+        <Img src={m.src} style={{ ...img, clipPath: poly([[0, y], [m.w, y], [m.w, m.h], [0, m.h]]) }} />
+        <Img
+          src={m.src}
+          style={{
+            ...img,
+            clipPath: poly([[0, 0], [m.w, 0], [m.w, y + 2], [x1, y + 2], [x1, y + 34], [x0, y + 34], [x0, y + 2], [0, y + 2]]),
+            transformOrigin: `${px((x0 + x1) / 2)} ${px(y + 20)}`,
+            transform: `translateY(${px(q.hy * m.h)}) rotate(${q.nod.toFixed(3)}deg) scaleY(${q.hs.toFixed(4)})`,
+          }}
+        />
+      </div>
+    </div>
   );
 };
 // alone — до дропа в «проходе»: второй один по центру; первый проходит мимо камеры и с дропа встаёт рядом
@@ -367,6 +413,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   duration,
   audioSrc,
   audioStart,
+  beats = [],
   pass = false,
 }) => {
   useOwnFonts();
@@ -551,6 +598,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
     );
   };
   return (
+    <Nod.Provider value={{ on: lyrics.nod !== false, beats, dropAt: pass ? dropAt : 0 }}>
     <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
       {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
       <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
@@ -589,5 +637,6 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
       {dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
       <LyricsAudio src={audioSrc} start={audioStart} duration={duration} fadeOut={lyrics.fadeOut ?? 0} />
     </AbsoluteFill>
+    </Nod.Provider>
   );
 };

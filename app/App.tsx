@@ -107,6 +107,7 @@ export type Settings = {
   lyricsPlace: string; // «Титры»: "grow" — строка растёт из центра; "fixed" — слова на своих местах
   lyricsTint: string; // «Титры» → «Психея»: цвет (blue | blood | emerald | sepia)
   lyricsSwap: string; // «Титры» → «Силуэт»: как меняются слова (SIL_SWAPS)
+  lyricsNod: boolean; // «Силуэт»: тени качаются в бит
   lyricsSub: string; // «Титры»: подстиль ("" — обычные, "psyche" — Психея; список — TITRY_SUBS в editStyles.ts)
   lyricsOff: string[]; // «Титры»: выключенные части подстиля (рамка телефона, зерно, снег… — OFF_PARTS в director.tsx)
 };
@@ -225,6 +226,7 @@ const DEFAULTS: Settings = {
   lyricsOff: [],
   lyricsTint: "bw",
   lyricsSwap: "cut",
+  lyricsNod: true,
   rate: RATE_DEFAULTS,
 };
 
@@ -1494,6 +1496,7 @@ export const App: React.FC = () => {
             pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
             swap: s.lyricsSwap,
+            nod: s.lyricsNod,
             trans: s.lyricsSub === "objects" ? trans : undefined,
             // режиссура руками: строки, эффекты и камера (время — от начала ролика)
             dirs: layout.dir,
@@ -2528,6 +2531,17 @@ export const App: React.FC = () => {
                   </div>
                   {s.lyricsSub.startsWith("silhouette") && (
                     <>
+                      <div className="switches">
+                        <Switch
+                          on={s.lyricsNod}
+                          onChange={(v) => {
+                            set("lyricsNod", v);
+                            if (!playerRef.current?.isPlaying()) previewLine();
+                          }}
+                          label="Тени качаются в бит"
+                          hint="Выключи — будут стоять неподвижно"
+                        />
+                      </div>
                       <span className="label">Смена слов</span>
                       <div className="lyrAnims">
                         {SIL_SWAPS.map((x) => (

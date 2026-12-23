@@ -1,7 +1,7 @@
 {
   "name": "titry-studio",
   "productName": "Titry Studio",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Титры — текст песни появляется, когда его поют. Приложение KIRXSHA.",
   "author": "KIRXSHA",
   "private": true,
