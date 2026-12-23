@@ -198,6 +198,8 @@ const Duo: React.FC<{ W: number; H: number; alone: boolean }> = ({ W, H, alone }
   </AbsoluteFill>
 );
 
+// Плотность фигуры поверх букв. Было 0.9 — чёрные буквы на красном терялись, Кирилл попросил чуть прозрачнее
+const FIG_OP = 0.68;
 const Figure: React.FC<{ p: BgPic | null; W: number; H: number; alone?: boolean }> = ({ p, W, H, alone = false }) => {
   if (!p) return <Duo W={W} H={H} alone={alone} />;
   const st: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 35%" };
@@ -465,7 +467,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
         {body}
         {/* фигура поверх букв: тёмная, буквы просвечивают сквозь неё */}
         {!off.has("figure") && (
-          <AbsoluteFill style={{ mixBlendMode: "multiply", opacity: pic?.cut ? 0.9 * (1 - Math.min(1, 1.6 * passDark)) : 0.9, translate: `${fx.toFixed(1)}px ${fy.toFixed(1)}px`, scale: fz.toFixed(4) }}>
+          <AbsoluteFill style={{ mixBlendMode: "multiply", opacity: FIG_OP * (pic?.cut ? 1 - Math.min(1, 1.6 * passDark) : 1), translate: `${fx.toFixed(1)}px ${fy.toFixed(1)}px`, scale: fz.toFixed(4) }}>
             <Figure p={pic} W={W} H={H} alone={alone} />
             {/* глитч: та же фигура, полоски головы и плеч сползают вбок (только эта полоса кадра) */}
             {gk > 0 && (
