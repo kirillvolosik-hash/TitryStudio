@@ -24,6 +24,7 @@ import { PSY_TINTS } from "../remotion/Psyche";
 import { lineText } from "../remotion/Objects";
 import { Wizard } from "./Wizard";
 import { PiecePicker } from "./PiecePicker";
+import { burstIn } from "./hits";
 import { KeywordPanel } from "./KeywordPanel";
 import { CutPlan, LyricEdits, LyricLayout, LyricsEditor, applyEdits, applyLayout, planCut, wordKey } from "./LyricsEditor";
 import { TEXT_FONTS, fontByKey } from "../remotion/fonts";
@@ -1009,6 +1010,41 @@ export const App: React.FC = () => {
     pickDrop(p);
   };
 
+  // «Силуэт: проход»: тень проходит один раз и уходит из кадра на дропе. Дроп — внутри куска:
+  // лучший (или самый сильный), точно в удар; нет дропа — где трек врывается сильнее всего.
+  // Поправленный руками момент помним для каждого трека (секунды трека)
+  const passMode = lyricsMode && s.lyricsSub === "silhouette-pass";
+  const [passByTrack, setPassByTrack] = useState<Record<string, number>>(() => load("passByTrack", {}));
+  useEffect(() => save("passByTrack", passByTrack), [passByTrack]);
+  const passOwn = track ? passByTrack[track.name] : undefined;
+  const passManual = passOwn !== undefined && passOwn > start + 0.5 && passOwn <= start + length;
+  const passDrop = useMemo(() => {
+    if (!passMode || !analysis) return undefined;
+    if (passManual) return passOwn;
+    const inside = drops.filter((d) => d.start > start + 1 && d.start < start + length - 0.3);
+    const d = inside.find((x) => x.best) ?? [...inside].sort((x, y) => y.strength - x.strength)[0];
+    const near = 0.75 * (60 / analysis.bpm);
+    if (d) return burstIn(analysis, Math.max(start + 0.5, d.start - near), d.start + near) ?? d.start;
+    return burstIn(analysis, start + length * 0.3, start + length * 0.9) ?? start + length * 0.6;
+  }, [passMode, analysis, passManual, passOwn, drops, start, length]);
+  const setPass = (at: number | null) => {
+    if (!track) return;
+    setPassByTrack((m) => {
+      const next = { ...m };
+      if (at === null) delete next[track.name];
+      else next[track.name] = at;
+      return next;
+    });
+  };
+  // Сдвинуть дроп на бит и сразу показать проход
+  const nudgePass = (dir: -1 | 1) => {
+    if (!analysis || passDrop === undefined) return;
+    const at = Math.min(start + length, Math.max(start + 0.6, passDrop + (dir * 60) / (analysis.bpm * s.tempo)));
+    setPass(at);
+    playerRef.current?.seekTo(Math.max(0, Math.round((at - start - 2.6) * FPS)));
+    playerRef.current?.play();
+  };
+
   // Слово трека → слово ролика: всё время — от начала куска
   const toPiece = (w: (typeof laidWords)[number]) => ({
     ...w,
@@ -1413,6 +1449,7 @@ export const App: React.FC = () => {
             bgMode: s.lyricsBg,
             place: s.lyricsPlace,
             sub: s.lyricsSub,
+            dropAt: passDrop === undefined ? undefined : passDrop - start,
             // подстилям с фоном (Психея) — картинки и видео из «Клипов»
             pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
@@ -1452,7 +1489,7 @@ export const App: React.FC = () => {
           }
         : {}),
     };
-  }, [clips, beats, start, length, s, track, analysis, cover, lyricsMode, laidWords, layout, edits, trans, ratingMode, ratePiece, ratingLib]);
+  }, [passDrop, clips, beats, start, length, s, track, analysis, cover, lyricsMode, laidWords, layout, edits, trans, ratingMode, ratePiece, ratingLib]);
 
   // Предпросмотр в половинном размере: фильтры (искажение, рваные кадры) в 4 раза легче,
   // не тормозит. Готовый mp4 рендерится в полном размере
@@ -2505,6 +2542,23 @@ export const App: React.FC = () => {
                         ))}
                       </div>
                     </>
+                  )}
+                  {passMode && passDrop !== undefined && (
+                    <div className="setting">
+                      <span className="label">Тень уходит на дропе — {fmtTime(passDrop - start)}</span>
+                      <div className="row dropTools">
+                        <button className="toggle" onClick={() => nudgePass(-1)}>
+                          ← на бит раньше
+                        </button>
+                        <button className="toggle" onClick={() => nudgePass(1)}>
+                          на бит позже →
+                        </button>
+                        <button className={`toggle ${passManual ? "" : "on"}`} onClick={() => setPass(null)}>
+                          Авто
+                        </button>
+                      </div>
+                      <span className="muted small">Проходит один раз, прямо перед дропом. Дроп должен быть внутри отрывка из «Трека».</span>
+                    </div>
                   )}
                   {s.lyricsSub === "objects" && transState !== "idle" && (
                     <div className="muted small">

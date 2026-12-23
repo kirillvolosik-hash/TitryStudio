@@ -105,7 +105,7 @@ const PECHAT: Partial<Settings> = { ...SUB_BASE, lyricsSub: "pechat", format: "1
 // «Экран» (@s.o_.l): экран плеера в тёмной комнате, жирный блок слов (Ipod.tsx)
 const IPOD: Partial<Settings> = { ...SUB_BASE, lyricsSub: "ipod", format: "9:16", lyricsFadeIn: 0.5, lyricsFadeOut: 1 };
 // «Силуэт» (@belery_official): одно огромное рваное слово на весь кадр, чёрный/бумага/красный,
-// сквозь буквы — тёмная фигура (своё видео/фото или нарисованный силуэт в капюшоне) (Silhouette.tsx)
+// сквозь буквы — тёмная фигура (своё видео/фото или две тени — Кирилл с другом) (Silhouette.tsx)
 const SILHOUETTE: Partial<Settings> = { ...SUB_BASE, lyricsSub: "silhouette", format: "16:9", lyricsFadeIn: 0.3, lyricsFadeOut: 0.8 };
 
 // Что студия просит скинуть для стиля (по порядку на экране)
@@ -181,7 +181,7 @@ const ALL_TITRY_SUBS: EditStyle[] = [
   {
     id: "silhouette-pass",
     name: "Силуэт: проход",
-    tagline: "То же, а через кадр проходит огромный стробящий силуэт",
+    tagline: "То же, а перед дропом через кадр проходит огромная тень",
     needs: ["track", "lyricsText", "bgPics"],
     preset: { ...TITRY, ...SILHOUETTE, lyricsSub: "silhouette-pass" },
   },

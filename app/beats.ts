@@ -3,6 +3,7 @@
 // по повторяемости этих ударов находим темп, потом сдвигаем сетку битов
 // так, чтобы она легла на удары.
 
+import { findHits, type HitData } from "./hits";
 import { trackBeats } from "./tempo";
 
 export type Analysis = {
@@ -14,7 +15,7 @@ export type Analysis = {
   bright: number[]; // громкость верхов (хэты, тарелки) каждые 0.1 с, 0..1 — по ней тоже виден дроп
   wave: number[]; // громкость 40 раз в секунду, 0..1 — для плашки трека
   spec: number[]; // спектр для плеера: SPEC_BANDS полос на кадр, 40 кадров в секунду, 0..100
-};
+} & HitData; // точные удары — app/hits.ts
 
 export const SPEC_BANDS = 28;
 
@@ -182,6 +183,7 @@ export const analyzeTrack = async (url: string, fixedBpm?: number): Promise<Anal
   }
 
   return {
+    ...findHits(mono, sr, duration),
     wave,
     spec: spectrum(mono, sr, duration),
     bpm,

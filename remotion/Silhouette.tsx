@@ -4,6 +4,10 @@ import { Video } from "@remotion/media";
 import { BgPic, EARLY, LyricWord, LyricsAudio, LyricsProps, fadeDark, textWidth, useOwnFonts } from "./Lyrics";
 import { useOff } from "./director";
 import { Gloom, GLOOMS } from "./Gloom";
+import duoA from "./assets/duo-a.png";
+import duoB from "./assets/duo-b.png";
+import smoke1 from "./assets/smoke1.webp";
+import smoke2 from "./assets/smoke2.webp";
 import { Grain, Pic, Vignette, bare, clamp01, drift, rnd } from "./subkit";
 
 // Подстиль «Титров» — «Силуэт» (по референсу TikTok @belery_official, 2026-12-22).
@@ -162,58 +166,136 @@ const Slices: React.FC<{ id: string; W: number; H: number; k: number; seed: numb
 
 // ---- фигура ----
 
-// Нарисованный силуэт в капюшоне (если своих видео/фото нет): плечи чуть развёрнуты,
-// край ткани неровный и мягкий, лицо — чёрная тень в капюшоне, два еле заметных блика
-const Hood: React.FC<{ W: number; H: number; id: string }> = ({ W, H, id }) => (
-  <svg width={W} height={H} viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMax meet" style={{ position: "absolute", inset: 0 }}>
-    <defs>
-      <filter id={`${id}-cloth`} x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves={3} seed={4} result="n" />
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G" result="d" />
-        <feGaussianBlur in="d" stdDeviation="3.2" />
-      </filter>
-      <filter id={`${id}-rim`} x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="9" />
-      </filter>
-    </defs>
-    <g filter={`url(#${id}-cloth)`}>
-      <path
-        fill="#0b0b0b"
-        d="M512 214 C470 216 430 236 404 276 C378 318 368 380 366 444 C364 506 370 566 376 612 C378 636 372 652 356 662 C296 682 236 714 204 786 C182 840 172 918 168 1000 L842 1000 C836 920 822 846 798 790 C766 718 712 684 652 664 C640 650 636 630 638 604 C644 556 650 494 646 430 C642 360 626 300 594 258 C572 230 544 214 512 214 Z"
-      />
-      <path fill="#151515" opacity="0.8" d="M392 590 C420 640 466 672 512 676 C560 672 604 640 628 592 C618 650 578 700 512 708 C448 700 404 652 392 590 Z" />
-      <path fill="#060606" d="M286 830 C300 790 330 770 352 778 C366 840 366 920 360 1000 L282 1000 C276 950 276 880 286 830 Z" />
-      <path fill="#060606" d="M716 790 C740 784 764 806 770 850 C778 900 776 950 772 1000 L700 1000 C700 930 702 850 716 790 Z" />
-      <path fill="#000" d="M508 322 C462 326 434 366 430 426 C426 488 444 548 474 584 C492 600 528 600 546 584 C576 548 592 488 588 426 C584 366 554 320 508 322 Z" />
-    </g>
-    {/* контровой свет слева по капюшону и плечу */}
-    <path fill="none" stroke="#5a5a5a" strokeWidth="10" opacity="0.35" filter={`url(#${id}-rim)`} d="M470 222 C420 240 384 300 372 380 M352 668 C290 690 234 724 206 790" />
-    <circle cx="486" cy="452" r="2.4" fill="#d8d8d8" opacity="0.65" />
-    <circle cx="532" cy="453" r="2.4" fill="#d8d8d8" opacity="0.65" />
-  </svg>
+// ---- Кирилл с другом ----
+// Тени вырезаны из их фото (2026-12-23): a — со спины, профиль влево; b — лицом, рука на поясе.
+// Вариант «плечом к плечу + проход» выбрал Кирилл. Одинаково в студии и в TitryStudio
+const MAN = { a: { src: duoA, w: 549, h: 1302, head: 224 }, b: { src: duoB, w: 861, h: 1570, head: 366 } };
+// x — середина головы (доля ширины), top — макушка, h — рост вырезки (доли высоты кадра)
+const Man: React.FC<{ who: "a" | "b"; x: number; top: number; h: number; W: number; H: number; flip?: boolean; op?: number }> = ({ who, x, top, h, W, H, flip, op = 1 }) => {
+  const m = MAN[who];
+  const k = (h * H) / m.h;
+  return (
+    <Img
+      src={m.src}
+      style={{
+        position: "absolute",
+        left: x * W - (flip ? m.w - m.head : m.head) * k,
+        top: top * H,
+        width: m.w * k,
+        height: m.h * k,
+        maxWidth: "none",
+        scale: flip ? "-1 1" : undefined,
+        opacity: op,
+      }}
+    />
+  );
+};
+// alone — до дропа в «проходе»: второй один по центру; первый проходит мимо камеры и с дропа встаёт рядом
+const Duo: React.FC<{ W: number; H: number; alone: boolean }> = ({ W, H, alone }) => (
+  <AbsoluteFill>
+    {!alone && <Man who="a" x={0.375} top={0.2} h={1.27} op={0.86} W={W} H={H} />}
+    <Man who="b" x={alone ? 0.5 : 0.605} top={0.19} h={1.2} W={W} H={H} />
+  </AbsoluteFill>
 );
 
-// Своя фигура: вырезанная из фото (тёмным силуэтом) или видео/фото целиком, тёмное и контрастное
-const Figure: React.FC<{ p: BgPic | null; W: number; H: number; id: string }> = ({ p, W, H, id }) => {
-  if (!p) return <Hood W={W} H={H} id={id} />;
+const Figure: React.FC<{ p: BgPic | null; W: number; H: number; alone?: boolean }> = ({ p, W, H, alone = false }) => {
+  if (!p) return <Duo W={W} H={H} alone={alone} />;
   const st: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 35%" };
   if (p.kind === "video") return <Video src={p.src} muted loop objectFit="cover" style={{ ...st, filter: "grayscale(1) contrast(1.5) brightness(1.3)" }} />;
   if (p.cut) return <Img src={p.cut} style={{ ...st, objectFit: "contain", objectPosition: "50% 100%", filter: "grayscale(1) brightness(0.22) contrast(1.6)" }} />;
   return <Img src={p.src} style={{ ...st, filter: "grayscale(1) contrast(1.5) brightness(1.3)" }} />;
 };
 
-// Второй вариант — «Силуэт: проход» (как в референсе на 0,9–2,3 с): огромная размытая фигура
-// проходит через кадр слева направо и стробит — то видна, то пропадает через пару кадров.
-const PASS_LEN = 1.5; // сек: проход через весь кадр
-const passAt = (t: number) => {
-  // проходы раз в 2,6–3,6 с, первый — через секунду
-  let t0 = 1;
-  for (let n = 0; n < 400; n++) {
-    if (t < t0) return null;
-    if (t < t0 + PASS_LEN) return { p: (t - t0) / PASS_LEN, n };
-    t0 += PASS_LEN + 1.1 + rnd(`sil-pass${n}`) * 1;
-  }
-  return null;
+// Второй вариант — «Силуэт: проход»: перед дропом через кадр слева направо один раз проходит
+// огромная тень. Кадр темнеет, за ней горит свет; ровно на дропе она уходит — вспышка и толчок.
+// (Проходы каждые 2,5–3,5 с и пропадание через кадр Кирилл попросил убрать 2026-12-23.)
+const PASS_LEN = 2.3; // сек: проход через весь кадр
+const HIT_LEN = 0.45; // сек: вспышка на дропе
+
+// ---- мрачный фильтр поверх всего ----
+// Выбор Кирилла 2026-12-23 из пяти: пепел (чуть прозрачный) + еле заметный «холодный мрак». Не усиливать
+// Дым — бесшовная текстура, две копии подряд едут вбок
+const Smoke: React.FC<{ src: string; t: number; W: number; H: number; v: number; z?: number; y?: number; op: number; black?: boolean; blend?: React.CSSProperties["mixBlendMode"]; off?: number }> = ({ src, t, W, H, v, z = 1.3, y = 0, op, black, blend = "normal", off = 0 }) => {
+  const w = Math.round(W * z);
+  const x = Math.round(((((t * v + off) * W) % w) + w) % w);
+  return (
+    <AbsoluteFill style={{ opacity: op, mixBlendMode: blend, overflow: "hidden", filter: black ? "brightness(0)" : undefined }}>
+      {[-1, 0].map((i) => (
+        <Img key={i} src={src} style={{ position: "absolute", left: x + i * w, top: y * H, width: w, height: H * z, maxWidth: "none" }} />
+      ))}
+    </AbsoluteFill>
+  );
+};
+const Ash: React.FC<{ t: number; W: number; H: number }> = ({ t, W, H }) => (
+  <AbsoluteFill style={{ opacity: 0.6 }}>
+    {Array.from({ length: 70 }, (_, i) => {
+      const q = (k: string) => rnd(`ash${i}${k}`);
+      const near = q("n") < 0.14;
+      const sp = near ? 0.32 + q("s") * 0.2 : 0.08 + q("s") * 0.12;
+      const y = ((q("y") + t * sp) % 1.15) - 0.07;
+      const x = (((q("x") + t * 0.05 + 0.02 * Math.sin(t * (0.8 + q("f")) + i)) % 1.1) + 1.1) % 1.1 - 0.05;
+      const d = W * (near ? 0.007 + q("d") * 0.008 : 0.0014 + q("d") * 0.0024);
+      return <div key={i} style={{ position: "absolute", left: x * W, top: y * H, width: d, height: d * (0.5 + q("h") * 0.5), borderRadius: "45% 55% 60% 40%", background: "#b9b2a8", opacity: near ? 0.28 : 0.6, rotate: `${(t * 90 * (q("r") - 0.5) + i * 40).toFixed(1)}deg`, filter: near ? `blur(${(W * 0.0028).toFixed(1)}px)` : undefined }} />;
+    })}
+  </AbsoluteFill>
+);
+const COLD = "saturate(0.86) contrast(1.05)"; // на саму картинку
+const Gloaming: React.FC<{ t: number; W: number; H: number }> = ({ t, W, H }) => (
+  <>
+    <AbsoluteFill style={{ background: "#7f97a6", mixBlendMode: "multiply", opacity: 0.2 }} />
+    <Smoke src={smoke1} t={t} W={W} H={H} v={0.04} op={0.17} blend="screen" y={-0.1} />
+    <Smoke src={smoke2} t={t} W={W} H={H} v={-0.03} op={0.32} black off={0.3} />
+    <Ash t={t} W={W} H={H} />
+  </>
+);
+
+// Свет за прохожим: под буквами и центральной фигурой, чтобы не выбеливал их; чуть мерцает и разгорается к дропу
+const PassLight: React.FC<{ W: number; x: number; p: number; dark: number; red: boolean; flash: boolean; frame: number }> = ({ W, x, p, dark, red, flash, frame }) => {
+  const light = red ? "225,30,45" : "255,236,205";
+  const k = (0.55 + 0.45 * p) * (flash ? 0.8 + 0.2 * rnd(`sil-pl${Math.floor(frame / 3)}`) : 1);
+  return (
+    <>
+      <AbsoluteFill style={{ background: "#000", opacity: 0.35 * dark }} />
+      <AbsoluteFill
+        style={{
+          mixBlendMode: "screen",
+          opacity: k * Math.min(1, dark * 1.6),
+          translate: `${(x - W * 0.03).toFixed(1)}px 0px`,
+          background: `radial-gradient(ellipse 46% 78% at 50% 42%, rgba(${light},0.95) 0%, rgba(${light},0.4) 45%, rgba(${light},0) 100%)`,
+        }}
+      />
+    </>
+  );
+};
+
+// Тень на проходе. Всегда силуэт (вырезанная из фото фигура или прохожий): целое видео ехало бы прямоугольником
+const Passing: React.FC<{ W: number; H: number; x: number; p: number; red: boolean; pic: BgPic | null }> = ({
+  W,
+  H,
+  x,
+  p,
+  red,
+  pic,
+}) => {
+  const bob = Math.abs(Math.sin(p * Math.PI * 3)) * H * 0.014; // шаги: корпус чуть приподнимается
+  const light = red ? "225,30,45" : "255,236,205";
+  return (
+    <>
+      <AbsoluteFill
+        style={{
+          translate: `${x.toFixed(1)}px ${(pic ? H * 0.2 - bob : -bob).toFixed(1)}px`,
+          scale: pic ? "1.75" : undefined,
+          opacity: pic ? 1 : 0.84,
+          // прохожий — не в фокусе, как в референсе; своя фигура — резкая, с тонким светом и шлейфом
+          filter: pic
+            ? `brightness(0.4) blur(${(W * 0.0012).toFixed(1)}px) drop-shadow(0 0 ${(W * 0.003).toFixed(1)}px rgba(${light},0.55)) drop-shadow(${(-W * 0.022).toFixed(1)}px 0 ${(W * 0.012).toFixed(1)}px rgba(0,0,0,0.7))`
+            : `blur(${(W * 0.0045).toFixed(1)}px)`,
+        }}
+      >
+        {pic ? <Figure p={pic} W={W} H={H} /> : <Man who="a" x={0.6} top={0} h={2.35} flip W={W} H={H} />}
+      </AbsoluteFill>
+    </>
+  );
 };
 
 type SubProps = { lyrics: LyricsProps; duration: number; audioSrc: string | null; audioStart: number; beats?: number[] };
@@ -339,6 +421,16 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const sliceId = "sil-slices";
   const lines = gk > 0 && rnd(`sil-lnon${Math.floor(frame / 2)}`) < 0.75 ? Array.from({ length: 3 + Math.floor(rnd(`sil-lnn${Math.floor(frame / 2)}`) * 2) }, (_, j) => 0.3 + rnd(`sil-ln${Math.floor(frame / 2)}${j}`) * 0.45) : [];
 
+  // проход: pp — где тень (0 — ещё слева за кадром, 1 — ушла вправо, это дроп), hit — вспышка на дропе (1 → 0)
+  const dropAt = Math.min(duration, lyrics.dropAt ?? duration * 0.6);
+  const pp = pass && !off.has("figure") ? clamp01(1 - (dropAt - t) / Math.min(PASS_LEN, dropAt)) : 0;
+  const walking = pp > 0 && pp < 1;
+  const u = 2 * pp - 1;
+  const passX = 0.92 * (0.45 * u + 0.55 * u * u * u) * W; // входит быстро, в середине нависает, вырывается к дропу
+  const passDark = walking ? Math.sin(Math.PI * pp) : 0;
+  const alone = pass && pp < 1; // на дропе (под вспышкой) встают вдвоём
+  const hit = pp >= 1 && t < dropAt + HIT_LEN ? Math.pow(1 - (t - dropAt) / HIT_LEN, 2) : 0;
+
   const flick = 1 + 0.06 * (rnd(`sil-fl${Math.floor(frame / 2)}`) - 0.5);
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
   // мрачное видео на фоне: еле видно, холоднее основного фона — своё пятно, а не грязь фона
@@ -346,7 +438,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   return (
     <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
       {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
-      <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(1.02)` }}>
+      <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
         {/* фон: неровный свет и грязь, своя на каждой склейке */}
         <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${40 + 20 * r("lx")}% ${35 + 20 * r("ly")}%, ${sc.bg} 0%, ${sc.bg} 22%, ${sc.bg2} 110%)` }} />
         <BgTex W={W} H={H} kind={sc.kind} seed={Math.floor(r("t") * 500)} id={`sil-tex-${si}`} shift={-a * W * 0.01} />
@@ -362,56 +454,36 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
             {bgPic ? <Pic p={bgPic} style={{ filter: "grayscale(1) contrast(1.2) brightness(0.8)" }} /> : <Gloom kind={gloom} t={t} W={W} H={H} />}
           </AbsoluteFill>
         )}
-        {double && !off.has("figure") && (
+        {walking && <PassLight W={W} x={passX} p={pp} dark={passDark} red={sc.kind === "dark"} flash={!off.has("strobe")} frame={frame} />}
+        {double && pic && !walking && !off.has("figure") && (
           <AbsoluteFill
             style={{ mixBlendMode: "multiply", opacity: 0.45, translate: `${(dside * W * 0.3).toFixed(1)}px ${(H * 0.1).toFixed(1)}px`, scale: "1.9", filter: `blur(${(W * 0.012).toFixed(1)}px)` }}
           >
-            <Figure p={pic} W={W} H={H} id="sil-fig2" />
+            <Figure p={pic} W={W} H={H} />
           </AbsoluteFill>
         )}
         {body}
-        {pass && !off.has("figure") && (() => {
-          const ps = passAt(t);
-          if (!ps) return null;
-          // стробит: видна кусками по 2–3 кадра, к краям кадра пропадает чаще
-          const chunk = Math.floor(frame / 2);
-          const on = off.has("strobe") || rnd(`sil-st${chunk}`) < 0.72 - 0.25 * Math.abs(ps.p - 0.5);
-          if (!on) return null;
-          const e = ps.p < 0.5 ? 2 * ps.p * ps.p : 1 - Math.pow(-2 * ps.p + 2, 2) / 2;
-          const x = (-0.55 + 1.1 * (0.15 + 0.7 * ps.p + 0.15 * e)) * W;
-          const bob = Math.abs(Math.sin(ps.p * Math.PI * 4)) * H * 0.02; // шаги
-          return (
-            <AbsoluteFill
-              style={{
-                mixBlendMode: "multiply",
-                opacity: sc.kind === "dark" ? 0.95 : 0.85,
-                translate: `${x.toFixed(1)}px ${(H * 0.28 - bob).toFixed(1)}px`,
-                scale: "2.1",
-                filter: `blur(${(W * 0.004).toFixed(1)}px)${sc.kind === "dark" ? " drop-shadow(0 0 " + (W * 0.01).toFixed(1) + "px rgba(255,255,255,0.18))" : ""}`,
-              }}
-            >
-              <Figure p={pic} W={W} H={H} id="sil-fig3" />
-            </AbsoluteFill>
-          );
-        })()}
         {/* фигура поверх букв: тёмная, буквы просвечивают сквозь неё */}
         {!off.has("figure") && (
-          <AbsoluteFill style={{ mixBlendMode: "multiply", opacity: 0.9, translate: `${fx.toFixed(1)}px ${fy.toFixed(1)}px`, scale: fz.toFixed(4) }}>
-            <Figure p={pic} W={W} H={H} id="sil-fig" />
+          <AbsoluteFill style={{ mixBlendMode: "multiply", opacity: pic?.cut ? 0.9 * (1 - Math.min(1, 1.6 * passDark)) : 0.9, translate: `${fx.toFixed(1)}px ${fy.toFixed(1)}px`, scale: fz.toFixed(4) }}>
+            <Figure p={pic} W={W} H={H} alone={alone} />
             {/* глитч: та же фигура, полоски головы и плеч сползают вбок (только эта полоса кадра) */}
             {gk > 0 && (
               <AbsoluteFill style={{ filter: `url(#${sliceId})`, clipPath: "inset(12% 0 38% 0)" }}>
-                <Figure p={pic} W={W} H={H} id="sil-fig-g" />
+                <Figure p={pic} W={W} H={H} alone={alone} />
               </AbsoluteFill>
             )}
           </AbsoluteFill>
         )}
+        {walking && <Passing W={W} H={H} x={passX} p={pp} red={sc.kind === "dark"} pic={pic?.cut ? pic : null} />}
         {lines.map((y, j) => (
           <div key={j} style={{ position: "absolute", left: 0, right: 0, top: y * H, height: Math.max(1.5, H * 0.004), background: "rgba(185,28,40,0.55)" }} />
         ))}
       </AbsoluteFill>
+      {!off.has("haze") && <Gloaming t={t} W={W} H={H} />}
       <Grain W={W} H={H} frame={frame} opacity={0.28} freq={0.8} id="sil-grain" />
       <Vignette k={0.7} />
+      {hit > 0 && <AbsoluteFill style={{ background: "#fff1dc", opacity: 0.6 * hit }} />}
       {dark > 0 && <AbsoluteFill style={{ background: "#000", opacity: dark }} />}
       <LyricsAudio src={audioSrc} start={audioStart} duration={duration} fadeOut={lyrics.fadeOut ?? 0} />
     </AbsoluteFill>

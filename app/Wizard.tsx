@@ -268,7 +268,7 @@ export const Wizard: React.FC<Props> = (p) => {
                 <Row
                   state="done"
                   title={
-                    haveClips ? `${ownFigure ? "Фигура" : "Картинки для фона"}: ${p.clipNames.length}` : ownFigure ? "Фигура — нарисую силуэт в капюшоне" : "Картинки для фона — подберу сам"
+                    haveClips ? `${ownFigure ? "Фигура" : "Картинки для фона"}: ${p.clipNames.length}` : ownFigure ? "Фигуры — две готовые тени" : "Картинки для фона — подберу сам"
                   }
                   hint={
                     haveClips
