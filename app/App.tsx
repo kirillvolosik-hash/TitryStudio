@@ -6,7 +6,7 @@ import {
   FPS,
   Look,
 } from "../remotion/BeatVideo";
-import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, toLines } from "../remotion/Lyrics";
+import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_SWAPS, toLines } from "../remotion/Lyrics";
 import { Analysis, Drop, SPEC_BANDS, analyzeTrack, findDrops, suggestStart } from "./beats";
 import { Clip, alternativeMoment, beatSnap, buildSegments, goodMoments, snapMoment } from "./plan";
 import { AiStatus, Assistant, ChatMsg } from "./Assistant";
@@ -105,6 +105,7 @@ export type Settings = {
   lyricsBg: string; // «Титры»: фон — "white" | "black" | "flip" (меняется на каждой строке)
   lyricsPlace: string; // «Титры»: "grow" — строка растёт из центра; "fixed" — слова на своих местах
   lyricsTint: string; // «Титры» → «Психея»: цвет (blue | blood | emerald | sepia)
+  lyricsSwap: string; // «Титры» → «Силуэт»: как меняются слова (SIL_SWAPS)
   lyricsSub: string; // «Титры»: подстиль ("" — обычные, "psyche" — Психея; список — TITRY_SUBS в editStyles.ts)
   lyricsOff: string[]; // «Титры»: выключенные части подстиля (рамка телефона, зерно, снег… — OFF_PARTS в director.tsx)
 };
@@ -222,6 +223,7 @@ const DEFAULTS: Settings = {
   lyricsSub: "",
   lyricsOff: [],
   lyricsTint: "bw",
+  lyricsSwap: "cut",
   rate: RATE_DEFAULTS,
 };
 
@@ -1453,6 +1455,7 @@ export const App: React.FC = () => {
             // подстилям с фоном (Психея) — картинки и видео из «Клипов»
             pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
+            swap: s.lyricsSwap,
             trans: s.lyricsSub === "objects" ? trans : undefined,
             // режиссура руками: строки, эффекты и камера (время — от начала ролика)
             dirs: layout.dir,
@@ -2484,6 +2487,27 @@ export const App: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                  {s.lyricsSub.startsWith("silhouette") && (
+                    <>
+                      <span className="label">Смена слов</span>
+                      <div className="lyrAnims">
+                        {SIL_SWAPS.map((x) => (
+                          <button
+                            key={x.key}
+                            className={`lyrAnim ${s.lyricsSwap === x.key ? "on" : ""}`}
+                            aria-pressed={s.lyricsSwap === x.key}
+                            onClick={() => {
+                              set("lyricsSwap", x.key);
+                              if (!playerRef.current?.isPlaying()) previewLine();
+                            }}
+                          >
+                            <b>{x.label}</b>
+                            <span>{x.hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                   {autoSub && (
                     <>
                       <span className="label">Картинки фона</span>

@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Img, useCurrentFrame, useVideoConfig } from "remotion";
 import { Video } from "@remotion/media";
-import { BgPic, EARLY, LyricWord, LyricsAudio, LyricsProps, fadeDark, textWidth, useOwnFonts } from "./Lyrics";
+import { BgPic, EARLY, LyricWord, LyricsAudio, LyricsProps, fadeDark, textWidth, toLines, useOwnFonts } from "./Lyrics";
 import { useOff } from "./director";
 import { Gloom, GLOOMS } from "./Gloom";
 import duoA from "./assets/duo-a.png";
@@ -51,7 +51,7 @@ const firstSyl = (s: string) => {
 };
 
 // Склейка: что на экране с t0 по t1
-type Shot = { t0: number; t1: number; text: string; full: string; wi: number; sc: Scheme; key: string; n: number };
+type Shot = { t0: number; t1: number; text: string; full: string; wi: number; sc: Scheme; key: string; n: number; bk: string; ln: number }; // bk — чей фон (склейка или строка), ln — номер строки
 
 const pickScheme = (key: string, prev: Scheme | null, fixed: boolean) => {
   if (fixed) return SCHEMES[1];
@@ -66,21 +66,52 @@ const pickScheme = (key: string, prev: Scheme | null, fixed: boolean) => {
   return SCHEMES[(SCHEMES.indexOf(prev!) + 2) % SCHEMES.length];
 };
 
-const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean) => {
+// Как меняются слова (Кирилл выбирает сам: «Стиль» → «Смена слов»). Резкие склейки по слогам ему резали глаз (2026-12-23)
+type Swap = {
+  line: boolean; // фон и цвет букв держатся всю строку
+  syl: boolean; // слово выходит по слогам
+  recut: boolean; // долгое слово перекрашивается
+  mix: number; // сек: фон перетекает в новый
+  inn: number; // сек: слово проявляется
+  out: number; // сек: прошлое слово уходит
+  blurIn: number; // размытие при появлении и уходе, доли ширины
+  blurOut: number;
+  keep: number; // насколько видно уходящее слово
+  calm: number; // разброс места и размера слова (1 — как в резкой)
+  tail: number; // сколько прошлых слов ещё может быть на экране
+};
+const CUT: Swap = { line: false, syl: true, recut: true, mix: 0, inn: 0, out: 0, blurIn: 0, blurOut: 0, keep: 1, calm: 1, tail: 0 };
+const SWAPS: Record<string, Swap> = {
+  cut: CUT,
+  soft: { ...CUT, recut: false, mix: 0.2, inn: 0.12, out: 0.2, calm: 0.4, tail: 1 },
+  line: { ...CUT, line: true, syl: false, recut: false, mix: 0.4, inn: 0.07, out: 0.09, calm: 0.25, tail: 1 },
+  smoke: { ...CUT, line: true, syl: false, recut: false, mix: 0.5, inn: 0.2, out: 0.32, blurIn: 0.02, blurOut: 0.03, keep: 0.8, calm: 0.25, tail: 2 },
+  trail: { ...CUT, line: true, syl: false, recut: false, mix: 0.5, inn: 0.1, out: 0.75, blurOut: 0.007, keep: 0.4, calm: 0.25, tail: 3 },
+};
+const ease = (x: number) => x * x * (3 - 2 * x);
+const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap) => {
   const shots: Shot[] = [];
+  const first = new Set(toLines(words).map((l) => l.words[0]));
   let prev: Scheme | null = null;
+  let line = 0;
+  let lineSc: Scheme | null = null;
   const push = (t0: number, t1: number, text: string, full: string, wi: number) => {
     // долгий кусок — несколько склеек того же текста в новых цветах
-    const parts = Math.max(1, Math.round((t1 - t0) / RECUT));
+    const parts = sw.recut ? Math.max(1, Math.round((t1 - t0) / RECUT)) : 1;
     const d = (t1 - t0) / parts;
     for (let p = 0; p < parts; p++) {
       const key = `${wi}-${text}-${p}-${shots.length}`;
-      const sc = pickScheme(key, prev, fixed);
+      if (sw.line && !lineSc) lineSc = pickScheme(`line${line}`, prev, fixed);
+      const sc = sw.line ? lineSc! : pickScheme(key, prev, fixed);
       prev = sc;
-      shots.push({ t0: t0 + p * d, t1: t0 + (p + 1) * d, text, full, wi, sc, key, n: shots.length });
+      shots.push({ t0: t0 + p * d, t1: t0 + (p + 1) * d, text, full, wi, sc, key, n: shots.length, bk: sw.line ? `line${line}` : key, ln: line });
     }
   };
   words.forEach((w, i) => {
+    if (i && first.has(w)) {
+      line++;
+      lineSc = null;
+    }
     const full = bare(w.w).toUpperCase();
     const start = w.s - EARLY;
     const next = words[i + 1];
@@ -318,29 +349,43 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const words = lyrics.words;
   const fixed = off.has("colors");
   const bySyl = !off.has("cuts");
-  const shots = React.useMemo(() => buildShots(words, fixed, bySyl), [words, fixed, bySyl]);
+  const sw = SWAPS[lyrics.swap ?? "cut"] ?? CUT;
+  const shots = React.useMemo(() => buildShots(words, fixed, bySyl && sw.syl, sw), [words, fixed, bySyl, sw]);
   const si = shotAt(shots, t);
   const shot = si >= 0 ? shots[si] : null;
-  const live = shot && t < shot.t1 ? shot : null;
   // в паузе и до первого слова — цвета последней склейки (или чёрный)
   const sc = shot?.sc ?? SCHEMES[1];
-  const key = shot?.key ?? "start";
+  const key = shot?.bk ?? "start";
   const r = (k: string) => rnd(`sil-${k}${key}`);
-  const a = shot ? t - shot.t0 : t; // сколько склейка на экране
+  // первая склейка этого фона и фон до неё
+  let bi0 = si;
+  while (bi0 > 0 && shots[bi0 - 1].bk === key) bi0--;
+  const before = bi0 > 0 ? shots[bi0 - 1] : null;
+  const a = shot ? t - shots[bi0].t0 : t; // сколько этот фон на экране
+  const m = before && sw.mix ? ease(clamp01(a / sw.mix)) : 1;
 
   // свои картинки/видео: фигура — вырезанные из фона фото, иначе первое; остальные видео/фото — мрачный фон
   const pics = lyrics.pics ?? [];
   const cutPics = pics.filter((p) => p.cut);
   const figPool = cutPics.length ? cutPics : pics.slice(0, 1);
   const bgPool = pics.filter((p) => !figPool.includes(p));
-  const wi = shot?.wi ?? 0;
-  const lineNo = Math.max(0, words.slice(0, wi + 1).filter((w, j) => j === 0 || w.br).length - 1);
+  const lineOf = (x: Shot | null) => (sw.line ? (x?.ln ?? 0) : Math.max(0, words.slice(0, (x?.wi ?? 0) + 1).filter((w, j) => j === 0 || w.br).length - 1));
+  const lineNo = lineOf(shot);
   const pic = figPool.length ? figPool[lineNo % figPool.length] : null;
-  const bgPic = bgPool.length ? bgPool[lineNo % bgPool.length] : null;
-  const gloom = GLOOMS[(lineNo + Math.floor(rnd("sil-gl0") * 4)) % GLOOMS.length];
 
-  let body: React.ReactNode = null;
-  if (live && live.text) {
+  const drawWord = (live: Shot) => {
+    const sc = live.sc;
+    const r = (k: string) => rnd(`sil-${k}${live.key}`);
+    const a = t - live.t0;
+    const len = live.t1 - live.t0;
+    const next = shots[live.n + 1];
+    // тот же текст дальше (слог → слово): уже стоит на месте, не гасим и не проявляем заново
+    const more = !!next && next.wi === live.wi && !!next.text;
+    const inn = sw.inn ? ease(clamp01((a + 1 / fps) / Math.min(sw.inn, len * 0.5))) : 1;
+    const o = t - live.t1;
+    const out = o < 0 ? 0 : clamp01(o / Math.max(0.001, sw.out));
+    if (o >= 0 && (!sw.out || out >= 1)) return null;
+    const op = (o < 0 ? inn : sw.keep * Math.pow(1 - out, more ? 1 : 1.5));
     const full = live.full;
     // размер — по всему слову: слог стоит на своём месте и размере
     const fs = Math.min((W * 0.92) / Math.max(1, textWidth(full, FONT, 100) / 100), (H * 0.84) / TALL);
@@ -348,7 +393,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
     const ink = wObj?.kw?.color ?? sc.ink;
     const seed = Math.floor(r("s") * 900);
     const id = `sil-torn-${live.n}`;
-    const soft = r("f") < 0.2 ? 1.5 + r("ff") * 2.5 : 0.6; // иногда слово не в фокусе
+    const soft = sw.calm === 1 && r("f") < 0.2 ? 1.5 + r("ff") * 2.5 : 0.6; // иногда слово не в фокусе
     const ghost = !off.has("ghost") && r("h") < 0.3;
     const glow = `drop-shadow(0 0 ${(fs * 0.035).toFixed(1)}px rgba(${sc.glow},${sc.kind === "dark" ? 0.55 : 0.25}))`;
     // слог: та часть слова, что уже спета, — на своём месте (остальные буквы невидимы)
@@ -383,22 +428,34 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
     );
     // слог по центру кадра, как в примере: сдвигаем на половину невидимого хвоста
     const tailW = shownLen < chars.length ? textWidth(chars.slice(shownLen).join(""), FONT, fs) + fs * -0.012 * (chars.length - shownLen) : 0;
-    const dx = tailW / 2 + (r("x") - 0.5) * W * 0.03;
-    const dy = (r("y") - 0.5) * H * 0.04;
-    const push = 1 + 0.02 * a + r("z") * 0.04; // слово чуть наезжает за склейку
-    body = (
-      <AbsoluteFill style={{ translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: push.toFixed(4), filter: `blur(${soft.toFixed(1)}px) ${glow}` }}>
+    const dx = tailW / 2 + (r("x") - 0.5) * W * 0.03 * sw.calm;
+    const dy = (r("y") - 0.5) * H * 0.04 * sw.calm;
+    const push = 1 + 0.02 * a + r("z") * 0.04 * sw.calm + (o > 0 ? 0.05 * out : 0); // слово чуть наезжает за склейку
+    const bl = soft + W * (sw.blurIn * (1 - inn) + sw.blurOut * out);
+    return (
+      <AbsoluteFill key={live.n} style={{ opacity: op, translate: `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, scale: push.toFixed(4), filter: `blur(${bl.toFixed(1)}px) ${glow}` }}>
         <Torn id={id} fs={fs} seed={seed} holes={!off.has("holes")} />
         {ghost && word({ opacity: 0.35, translate: `${(fs * (r("gx") - 0.5) * 0.25).toFixed(1)}px ${(fs * 0.03).toFixed(1)}px`, filter: `blur(${(fs * 0.03).toFixed(1)}px)` })}
         {word()}
       </AbsoluteFill>
     );
-  }
+  };
+  const body = shots
+    .slice(Math.max(0, si - sw.tail), si + 1)
+    .filter((x) => x.text)
+    .map(drawWord);
 
   // фигура: еле плывёт, на каждой склейке чуть другая крупность и место
-  const fx = W * (0.01 * drift(t * 0.6, 4) + (r("fx") - 0.5) * 0.06);
-  const fy = H * (0.006 * drift(t * 0.5, 5) + r("fy") * 0.03);
-  const fz = 1 + r("fz") * 0.08 + 0.006 * Math.sin(t * 1.3);
+  const place = (k: string, n: string) => rnd(`sil-${n}${k}`);
+  const go = (n: string) => {
+    const to = 0.5 + (r(n) - 0.5) * (sw.calm === 1 ? 1 : 0.6);
+    if (!before || !sw.mix) return to;
+    const from = 0.5 + (place(before.bk, n) - 0.5) * 0.6;
+    return from + (to - from) * ease(clamp01(a / (sw.mix * 2)));
+  };
+  const fx = W * (0.01 * drift(t * 0.6, 4) + (go("fx") - 0.5) * 0.06);
+  const fy = H * (0.006 * drift(t * 0.5, 5) + go("fy") * 0.03);
+  const fz = 1 + go("fz") * 0.08 + 0.006 * Math.sin(t * 1.3);
   const double = !off.has("double") && r("d") < 0.4; // огромная размытая тень сбоку
   const dside = r("ds") < 0.5 ? -1 : 1;
 
@@ -435,15 +492,20 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
 
   const flick = 1 + 0.06 * (rnd(`sil-fl${Math.floor(frame / 2)}`) - 0.5);
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
-  // мрачное видео на фоне: еле видно, холоднее основного фона — своё пятно, а не грязь фона
-  const gloomOp = sc.kind === "dark" ? 0.34 : sc.kind === "paper" ? 0.26 : 0.24;
-  return (
-    <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
-      {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
-      <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
+  // фон: пока новый проявляется, под ним ещё прошлый
+  const backdrop = (x: Shot | null, n: string, op: number) => {
+    const sc = x?.sc ?? SCHEMES[1];
+    const r = (k: string) => rnd(`sil-${k}${x?.bk ?? "start"}`);
+    const ln = lineOf(x);
+    const bgPic = bgPool.length ? bgPool[ln % bgPool.length] : null;
+    const gloom = GLOOMS[(ln + Math.floor(rnd("sil-gl0") * 4)) % GLOOMS.length];
+    // мрачное видео на фоне: еле видно, холоднее основного фона — своё пятно, а не грязь фона
+    const gloomOp = sc.kind === "dark" ? 0.34 : sc.kind === "paper" ? 0.26 : 0.24;
+    return (
+      <AbsoluteFill key={n} style={{ opacity: op, isolation: "isolate" }}>
         {/* фон: неровный свет и грязь, своя на каждой склейке */}
         <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${40 + 20 * r("lx")}% ${35 + 20 * r("ly")}%, ${sc.bg} 0%, ${sc.bg} 22%, ${sc.bg2} 110%)` }} />
-        <BgTex W={W} H={H} kind={sc.kind} seed={Math.floor(r("t") * 500)} id={`sil-tex-${si}`} shift={-a * W * 0.01} />
+        <BgTex W={W} H={H} kind={sc.kind} seed={Math.floor(r("t") * 500)} id={`sil-tex-${x?.n ?? -1}`} shift={-Math.min(4.5, (x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t)) * W * 0.01} />
         {!off.has("gloom") && (
           <AbsoluteFill
             style={{
@@ -456,6 +518,15 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
             {bgPic ? <Pic p={bgPic} style={{ filter: "grayscale(1) contrast(1.2) brightness(0.8)" }} /> : <Gloom kind={gloom} t={t} W={W} H={H} />}
           </AbsoluteFill>
         )}
+      </AbsoluteFill>
+    );
+  };
+  return (
+    <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
+      {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
+      <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
+        {before && m < 1 && backdrop(before, "p", 1)}
+        {backdrop(shot, "n", m)}
         {walking && <PassLight W={W} x={passX} p={pp} dark={passDark} red={sc.kind === "dark"} flash={!off.has("strobe")} frame={frame} />}
         {double && pic && !walking && !off.has("figure") && (
           <AbsoluteFill
