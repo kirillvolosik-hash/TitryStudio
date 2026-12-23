@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DropTuner, heard, sticky } from "./DropTuner";
 import { Player, PlayerRef } from "@remotion/player";
 import {
   BeatVideo,
@@ -1038,14 +1039,51 @@ export const App: React.FC = () => {
       return next;
     });
   };
-  // Сдвинуть дроп на бит и сразу показать проход
-  const nudgePass = (dir: -1 | 1) => {
-    if (!analysis || passDrop === undefined) return;
-    const at = Math.min(start + length, Math.max(start + 0.6, passDrop + (dir * 60) / (analysis.bpm * s.tempo)));
-    setPass(at);
-    playerRef.current?.seekTo(Math.max(0, Math.round((at - start - 2.6) * FPS)));
-    playerRef.current?.play();
+  const DROP = -2; // метка «играет дроп» в listening
+  const playDrop = (at: number) => {
+    if (!track) return;
+    stopListen();
+    playerRef.current?.pause();
+    const el = listenRef.current ?? (listenRef.current = new Audio());
+    if (el.src !== new URL(track.url, location.href).href) el.src = track.url;
+    el.currentTime = Math.max(0, at - 3);
+    void el.play();
+    setListening(DROP);
+    listenTimer.current = window.setTimeout(stopListen, 30000);
   };
+  const passRange: [number, number] = [start + 0.6, start + length];
+  const passTo = (t: number) => setPass(Math.min(passRange[1], Math.max(passRange[0], t)));
+  // Кнопка под роликом «Дроп здесь»: дроп встаёт туда, где сейчас ползунок (at — секунды трека)
+  const markDrop = (at: number, playing: boolean) => {
+    if (!analysis) return;
+    const v = Math.min(passRange[1], Math.max(passRange[0], playing ? heard(analysis, at) : at));
+    setPass(v);
+    // играет — отматываем чуть раньше дропа, чтобы сразу услышать, что вышло
+    if (playing) playerRef.current?.seekTo(Math.max(0, Math.round((v - start - 2.6) * FPS)));
+  };
+  const passTuner = passMode && passDrop !== undefined && analysis && (
+    <>
+      <DropTuner
+        analysis={analysis}
+        beats={beats}
+        drop={passDrop}
+        range={passRange}
+        fromDrop={null}
+        onFromDrop={() => {}}
+        playing={listening === DROP}
+        audio={listenRef}
+        onChange={passTo}
+        onPlay={playDrop}
+        onStop={stopListen}
+      />
+      <div className="row dropTools">
+        <button className={`toggle ${passManual ? "" : "on"}`} onClick={() => setPass(null)}>
+          Пусть найдёт сама
+        </button>
+      </div>
+      <span className="muted small">Тень проходит один раз и уходит на дропе. Дроп должен быть внутри отрывка из «Трека».</span>
+    </>
+  );
 
   // Слово трека → слово ролика: всё время — от начала куска
   const toPiece = (w: (typeof laidWords)[number]) => ({
@@ -2097,6 +2135,7 @@ export const App: React.FC = () => {
                   {analyzing && <div className="muted small">Ищу биты…</div>}
                   {analysis && (
                     <>
+                      {passTuner}
                       <PiecePicker
                         analysis={analysis}
                         beats={beats}
@@ -2567,23 +2606,7 @@ export const App: React.FC = () => {
                       </div>
                     </>
                   )}
-                  {passMode && passDrop !== undefined && (
-                    <div className="setting">
-                      <span className="label">Тень уходит на дропе — {fmtTime(passDrop - start)}</span>
-                      <div className="row dropTools">
-                        <button className="toggle" onClick={() => nudgePass(-1)}>
-                          ← на бит раньше
-                        </button>
-                        <button className="toggle" onClick={() => nudgePass(1)}>
-                          на бит позже →
-                        </button>
-                        <button className={`toggle ${passManual ? "" : "on"}`} onClick={() => setPass(null)}>
-                          Авто
-                        </button>
-                      </div>
-                      <span className="muted small">Проходит один раз, прямо перед дропом. Дроп должен быть внутри отрывка из «Трека».</span>
-                    </div>
-                  )}
+                  {passTuner}
                   {s.lyricsSub === "objects" && transState !== "idle" && (
                     <div className="muted small">
                       {transState === "working"
@@ -3162,6 +3185,8 @@ export const App: React.FC = () => {
               clips={clips}
               playerRef={playerRef}
               onTab={setTab}
+              onDrop={passMode ? markDrop : undefined}
+              onDragDrop={passMode ? passTo : undefined}
               onCut={cutLyrics}
               onRetime={(ch) =>
                 setLayout((l) => {
@@ -3695,6 +3720,8 @@ const Timeline: React.FC<{
   clips: Clip[];
   playerRef: React.RefObject<PlayerRef | null>;
   onTab: (t: Tab) => void;
+  onDrop?: (at: number, playing: boolean) => void; // «Дроп здесь», секунды трека
+  onDragDrop?: (at: number) => void; // линию дропа можно тянуть
   onLyric: (t: number) => void;
   onCut: (plan: CutPlan) => void;
   onRetime: (ch: { k: string; s: number; e: number }[]) => void; // время — от начала ролика
@@ -3712,7 +3739,7 @@ const Timeline: React.FC<{
   dirKeys?: string[]; // строки с режиссурой (ключ первого слова)
   openFx?: string | null;
   openCam?: string | null;
-}> = ({ p, analysis, clips, playerRef, onTab, onLyric, onCut, onRetime, onLineEnd, onSlide, onKeyword, ...dir }) => {
+}> = ({ p, analysis, clips, playerRef, onTab, onDrop, onDragDrop, onLyric, onCut, onRetime, onLineEnd, onSlide, onKeyword, ...dir }) => {
   const taps = useRef<{ i: number; n: number; at: number }>({ i: -1, n: 0, at: 0 });
   const [frame, setFrame] = useState(0);
   // Ножницы: пока зажат ⌥ Option или ⌘ — нажатие на дорожку режет/склеивает строки текста
@@ -3741,6 +3768,14 @@ const Timeline: React.FC<{
   const cv = useRef<HTMLCanvasElement>(null);
   const dur = Math.max(0.1, p.duration);
   const introLen = p.introLen ?? 0;
+  const [dropDrag, setDropDrag] = useState<number | null>(null);
+  const dropAt = dropDrag ?? (onDragDrop ? p.lyrics?.dropAt : undefined);
+  const [marked, setMarked] = useState(0);
+  useEffect(() => {
+    if (!marked) return;
+    const id = window.setTimeout(() => setMarked(0), 1200);
+    return () => window.clearTimeout(id);
+  }, [marked]);
 
   useEffect(() => {
     const pl = playerRef.current;
@@ -4033,6 +4068,26 @@ const Timeline: React.FC<{
       <div className="tlBar">
         <b>{fmtTime(t)}</b>
         <span className="muted"> / {fmtTime(dur)}</span>
+        {onDrop && (
+          <button
+            className="toggle markDrop"
+            title="Дроп встанет туда, где сейчас ползунок. Можно жать прямо во время игры"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              const pl = playerRef.current;
+              onDrop(p.audioStart + (pl?.getCurrentFrame() ?? 0) / FPS, !!pl?.isPlaying());
+              setMarked((n) => n + 1);
+            }}
+            onClick={(e) => {
+              if (e.detail !== 0) return; // мышь уже сработала на нажатие
+              const pl = playerRef.current;
+              onDrop(p.audioStart + (pl?.getCurrentFrame() ?? 0) / FPS, !!pl?.isPlaying());
+              setMarked((n) => n + 1);
+            }}
+          >
+            {marked ? "✓ Поставил" : "Дроп здесь"}
+          </button>
+        )}
         <span className="tlHint">{hint}</span>
         {p.lyrics && dir.onFxAdd && (
           <span className="tlDir">
@@ -4236,6 +4291,32 @@ const Timeline: React.FC<{
         {introLen > 0 && (
           <div className="dropMark" style={{ left: pct(introLen) }}>
             <span>дроп</span>
+          </div>
+        )}
+        {onDragDrop && dropAt !== undefined && (
+          <div className="dropMark" style={{ left: pct(dropAt) }}>
+            <button
+              className="grab"
+              title="Потяни, чтобы сдвинуть дроп"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setDropDrag(dropAt);
+              }}
+              onPointerMove={(e) => {
+                if (dropDrag === null) return;
+                e.stopPropagation();
+                const at = p.audioStart + xToT(e.clientX);
+                setDropDrag(Math.min(dur, Math.max(0.6, sticky(analysis, at, dur * 0.006) - p.audioStart)));
+              }}
+              onPointerUp={() => {
+                if (dropDrag !== null && Math.abs(dropDrag - (p.lyrics?.dropAt ?? 0)) > 0.001) onDragDrop(p.audioStart + dropDrag);
+                setDropDrag(null);
+              }}
+              onPointerCancel={() => setDropDrag(null)}
+            >
+              ↔ дроп
+            </button>
           </div>
         )}
         <div className="playhead" style={{ left: pct(t) }} />

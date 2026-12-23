@@ -271,6 +271,46 @@ export const trackBeats = (x: Float32Array, sr: number, fixed?: number): TempoRe
       }
     }
 
+    // ---------- 3г) «кирпич» ----------
+    // Трек пережат так, что громкость не повторяется вообще ни на каком темпе (heg: 140 вместо 105).
+    // Тогда повторение по тактам сравниваем по спектру — там бочка, клэп и хэты видны.
+    if (bar(bestB) < 0.1) {
+      const all = (allFlux ??= bandFlux(x, sr, hop, env.length, 16000));
+      const mid = all.reduce((q, v) => q + v, 0) / all.length;
+      const z = all.map((v) => v - mid);
+      const z0 = z.reduce((q, v) => q + v * v, 0) / z.length || 1e-9;
+      const cache = new Map<number, number>();
+      const ac = (l: number) => {
+        let v = cache.get(l);
+        if (v == null) {
+          v = 0;
+          for (let i = 0; i + l < z.length; i++) v += z[i] * z[i + l];
+          v /= (z.length - l) * z0;
+          cache.set(l, v);
+        }
+        return v;
+      };
+      const rep = (bpm: number) => {
+        let m = -Infinity;
+        for (let d = -0.01; d <= 0.0101; d += 0.0025) {
+          const L = (fr * 60) / (bpm * (1 + d));
+          m = Math.max(m, (ac(Math.round(L)) + ac(Math.round(2 * L)) + ac(Math.round(4 * L))) / 3);
+        }
+        return m;
+      };
+      const c0 = bestB;
+      let top = rep(c0) + 0.08; // менять — только при явном выигрыше
+      for (const r of [3 / 4, 4 / 3, 2 / 3, 3 / 2]) {
+        const alt = Math.round(c0 * r * 2) / 2;
+        if (alt < 60 || alt > 200 || sc(alt) < 0.85 * sc(c0) || judge(alt) < judge(c0)) continue;
+        const v = rep(alt);
+        if (v > top) {
+          top = v;
+          bestB = alt;
+        }
+      }
+    }
+
     return bestB;
   }
 
@@ -311,6 +351,25 @@ export const trackBeats = (x: Float32Array, sr: number, fixed?: number): TempoRe
     else for (let i = 0; i < env.length; i++) env[i] = base[i];
   }
   const period = (fr * 60) / fb;
+  // ---------- 4б) не стоит ли сетка на полбита мимо ----------
+  // В плотном треке средняя сила на узлах почти одинакова, и сетка могла встать между битами (heg).
+  // Сравниваем с допуском ±40 мс; двигаем, только если согласны и громкость, и бас
+  {
+    const on = (e: number[], from: number) => {
+      let sum = 0;
+      let n = 0;
+      for (let t = from; t < e.length - 5; t += period) {
+        const i = Math.round(t);
+        let m = 0;
+        for (let d = -4; d <= 4; d++) m = Math.max(m, e[i + d] ?? 0);
+        sum += m;
+        n++;
+      }
+      return sum / Math.max(1, n);
+    };
+    const half = (e: number[]) => on(e, fPhase + period / 2) / (on(e, fPhase) || 1e-9);
+    if (half(env) > 1.08 && half(bandFlux(x, sr, hop, env.length, 150)) > 1.03) fPhase = (fPhase + period / 2) % period;
+  }
 
   // ---------- 5) общий сдвиг сетки к настоящим ударам ----------
   const win = Math.round(0.07 * fr);

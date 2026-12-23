@@ -3396,3 +3396,36 @@ html[data-touch] .lyrTick { width: 6px; }
   .camKey { width: 16px; height: 16px; margin: -8px 0 0 -8px; }
   .dirDrag { padding-bottom: 56px; }
 }
+
+/* «Начало дропа»: крупная волна с линией дропа (app/DropTuner.tsx) */
+.dt { display: grid; gap: 8px; margin-bottom: 14px; }
+.dtHead { display: flex; justify-content: space-between; align-items: baseline; }
+.dtHead b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.dtWave {
+  position: relative; height: 120px; border-radius: 10px; background: var(--field); border: 1px solid var(--line);
+  cursor: ew-resize; touch-action: none; user-select: none; overflow: hidden; outline: none;
+}
+.dtWave:focus-visible { border-color: var(--accent); }
+.dtWave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dtLine, .dtNow { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; pointer-events: none; }
+.dtLine { background: var(--accent-hi); }
+.dtLine span {
+  position: absolute; top: 0; left: 0; padding: 2px 7px; border-radius: 0 0 6px 0;
+  background: var(--accent); color: var(--on); font-size: 11px; font-weight: 600;
+}
+.dtNow { background: rgba(var(--ink-rgb), 0.6); }
+.dtRow { display: flex; gap: 6px; }
+.dtRow > .toggle { flex: 1; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+.dtHit:disabled { opacity: 0.45; cursor: default; }
+.dtOpts { justify-content: space-between; }
+.dtZoom { display: flex; gap: 4px; }
+.dtZoom .toggle { padding-left: 9px; padding-right: 9px; }
+.dropMark button {
+  position: absolute; top: -18px; left: 0; padding: 2px 6px 4px 4px; border: 0; background: none; cursor: pointer;
+  pointer-events: auto; white-space: nowrap; font: inherit; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--text);
+}
+.dropMark button:hover { text-decoration: underline; }
+
+.markDrop { margin-left: 14px; align-self: center; font-weight: 600; white-space: nowrap; border-color: rgba(var(--ink-rgb), 0.55); }
+.dropMark button.grab { cursor: ew-resize; touch-action: none; background: var(--panel); border-radius: 6px; padding: 2px 7px; z-index: 3; }
+.dropMark button.grab:hover { text-decoration: none; }

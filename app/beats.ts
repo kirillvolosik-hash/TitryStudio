@@ -240,12 +240,18 @@ export const findDrops = (a: Analysis): Drop[] => {
     return n ? s / n : -Infinity;
   };
   // насколько прыгает энергия на каждом бите (не в первые 4 с — там рост из тишины)
-  const rises = a.beats
+  const allRises = a.beats
     .map((t) => {
       const i = Math.round(t * 10);
       return { t, i, rise: i >= W && i + W <= E.length ? avg(i, i + W) - avg(i - W, i) : -Infinity };
     })
     .filter((c) => Number.isFinite(c.rise));
+  // Тихое начало короче 4 с: звук просто включился, это не дроп (heg: бас вступает на 2-й секунде,
+  // и «дроп» растягивался с 0:04 на весь трек). Есть прыжки дальше — берём их
+  const loudMed = toDb([...L].sort((x, y) => x - y)[Math.floor(L.length / 2)]);
+  const on = L.findIndex((_, i) => L.slice(i, i + 5).every((v) => toDb(v) > loudMed - 8));
+  const later = on > 5 && on < W ? allRises.filter((c) => c.i >= on + W + 5) : allRises;
+  const rises = later.some((c) => c.rise >= 1.5) ? later : allRises;
   if (!rises.length) return [];
   const maxRise = Math.max(...rises.map((c) => c.rise));
   if (maxRise < 1.5) return [];
@@ -276,9 +282,31 @@ export const findDrops = (a: Analysis): Drop[] => {
     return n ? s / n : -Infinity;
   };
   const beatLen = a.beats.length > 1 ? (a.beats[a.beats.length - 1] - a.beats[0]) / (a.beats.length - 1) : 0.5;
+  // Перед дропом бас часто на миг пропадает — где он врывается обратно, там и дроп
+  const lowDb = L.map((_, i) => {
+    let s = 0;
+    for (let k = 0; k < 20; k++) s += (a.low[i * 20 + k] ?? 0) ** 2;
+    return toDb(Math.sqrt(s / 20));
+  });
+  const lowMean = (i0: number, i1: number) => {
+    let s = 0;
+    for (let i = i0; i < i1; i++) s += lowDb[i] ?? -80;
+    return s / (i1 - i0);
+  };
+  const bassBack = (t: number) => {
+    let best: { b: number; d: number } | null = null;
+    for (const b of a.beats) {
+      const i = Math.round(b * 10);
+      if (Math.abs(b - t) > 2.2 || i < 8) continue;
+      const d = lowMean(i, i + 20) - lowMean(i - 8, i - 1);
+      if (d >= 7 && (!best || d > best.d)) best = { b, d };
+    }
+    return best?.b;
+  };
   const refine = (c: { t: number; end: number }) => {
     const level = mean(c.t, c.t + 4);
     const start =
+      bassBack(c.t) ??
       a.beats.find(
         (b) => b >= c.t - 2.5 * beatLen && b <= c.t && mean(b, b + 0.3) >= level - 3 && mean(b - 0.5, b) < level - 6,
       ) ?? c.t;
@@ -307,7 +335,12 @@ export const findDrops = (a: Analysis): Drop[] => {
   for (const c of cands) {
     const r = refine(c);
     if (c !== pick && r.end - r.start < 6) continue;
-    if (c !== pick && out.some((d) => r.start >= d.start - 0.1 && r.start < d.end - 0.1)) continue;
+    const over = out.find((d) => r.start >= d.start - 0.1 && r.start < d.end - 0.1);
+    if (c !== pick && over) {
+      // такой же сильный дроп дальше по треку — отдельный, прошлый кончается на нём
+      if (c.rise < 0.6 * maxRise || r.start - over.start < 12) continue;
+      over.end = r.start;
+    }
     // если рекомендуемый попал внутрь предыдущего — предыдущий убираем
     if (c === pick) for (let k = out.length - 1; k >= 0; k--) if (r.start < out[k].end - 0.1) out.splice(k, 1);
     out.push({ ...r, strength: c.rise / maxRise, best: c === pick });

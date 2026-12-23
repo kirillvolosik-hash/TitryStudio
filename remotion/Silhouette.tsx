@@ -89,28 +89,56 @@ const SWAPS: Record<string, Swap> = {
   trail: { ...CUT, line: true, syl: false, recut: false, mix: 0.5, inn: 0.1, out: 0.75, blurOut: 0.007, keep: 0.4, calm: 0.25, tail: 3 },
 };
 const ease = (x: number) => x * x * (3 - 2 * x);
-const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap) => {
+const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap, drop: number | null) => {
   const shots: Shot[] = [];
-  const first = new Set(toLines(words).map((l) => l.words[0]));
+  const lines = toLines(words);
+  const first = new Set(lines.map((l) => l.words[0]));
+  // где кончается строка (с паузой до следующей)
+  const lineEnds = lines.map((l, i) => lines[i + 1]?.words[0].s ?? l.words[l.words.length - 1].e + HOLD);
+  let lineEnd = lineEnds[0] ?? 0;
   let prev: Scheme | null = null;
   let line = 0;
   let lineSc: Scheme | null = null;
+  // Дроп: ровно на нём резкая склейка в красный (даже при мягкой смене слов), перед ним красного нет —
+  // до дропа спокойно, потом бьёт. Без перетекания: bk "drop"
+  let hit = drop === null || fixed;
+  let bk = "line0";
+  const calmBefore = (sc: Scheme, t1: number) => (!hit && drop !== null && sc.kind === "red" && t1 > drop - 0.8 ? SCHEMES[prev === SCHEMES[1] ? 2 : 1] : sc);
   const push = (t0: number, t1: number, text: string, full: string, wi: number) => {
+    if (!hit && drop !== null && drop > t0 + 0.02 && drop < t1 - 0.02) {
+      push(t0, drop, text, full, wi);
+      push(drop, t1, text, full, wi);
+      return;
+    }
+    const now = !hit && drop !== null && t0 >= drop - 0.02;
+    if (now) {
+      hit = true;
+      bk = "drop";
+      lineSc = SCHEMES[3];
+    }
     // долгий кусок — несколько склеек того же текста в новых цветах
     const parts = sw.recut ? Math.max(1, Math.round((t1 - t0) / RECUT)) : 1;
     const d = (t1 - t0) / parts;
     for (let p = 0; p < parts; p++) {
       const key = `${wi}-${text}-${p}-${shots.length}`;
-      if (sw.line && !lineSc) lineSc = pickScheme(`line${line}`, prev, fixed);
-      const sc = sw.line ? lineSc! : pickScheme(key, prev, fixed);
+      const start = now && p === 0;
+      // без строк (резкая, мягкая) красный держим около секунды — иначе его съедает вспышка
+      const red = start || (!sw.line && hit && drop !== null && !fixed && t0 + p * d >= drop - 0.02 && t0 + p * d < drop + 0.8);
+      if (sw.line && !lineSc) lineSc = calmBefore(pickScheme(`line${line}`, prev, fixed), lineEnd);
+      const sc = red ? SCHEMES[3] : sw.line ? lineSc! : calmBefore(pickScheme(key, prev, fixed), t0 + (p + 1) * d);
       prev = sc;
-      shots.push({ t0: t0 + p * d, t1: t0 + (p + 1) * d, text, full, wi, sc, key, n: shots.length, bk: sw.line ? `line${line}` : key, ln: line });
+      shots.push({ t0: t0 + p * d, t1: t0 + (p + 1) * d, text, full, wi, sc, key, n: shots.length, bk: sw.line ? bk : start ? "drop" : key, ln: line });
     }
   };
   words.forEach((w, i) => {
     if (i && first.has(w)) {
       line++;
-      lineSc = null;
+      lineEnd = lineEnds[line] ?? 0;
+      // строка сразу после дропа тоже красная, иначе красный только мигнёт
+      if (!(bk === "drop" && drop !== null && w.s < drop + 1)) {
+        lineSc = null;
+        bk = `line${line}`;
+      }
     }
     const full = bare(w.w).toUpperCase();
     const start = w.s - EARLY;
@@ -350,7 +378,8 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const fixed = off.has("colors");
   const bySyl = !off.has("cuts");
   const sw = SWAPS[lyrics.swap ?? "cut"] ?? CUT;
-  const shots = React.useMemo(() => buildShots(words, fixed, bySyl && sw.syl, sw), [words, fixed, bySyl, sw]);
+  const dropAt = Math.min(duration, lyrics.dropAt ?? duration * 0.6);
+  const shots = React.useMemo(() => buildShots(words, fixed, bySyl && sw.syl, sw, pass ? dropAt : null), [words, fixed, bySyl, sw, pass, dropAt]);
   const si = shotAt(shots, t);
   const shot = si >= 0 ? shots[si] : null;
   // в паузе и до первого слова — цвета последней склейки (или чёрный)
@@ -362,7 +391,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   while (bi0 > 0 && shots[bi0 - 1].bk === key) bi0--;
   const before = bi0 > 0 ? shots[bi0 - 1] : null;
   const a = shot ? t - shots[bi0].t0 : t; // сколько этот фон на экране
-  const m = before && sw.mix ? ease(clamp01(a / sw.mix)) : 1;
+  const m = before && sw.mix && key !== "drop" ? ease(clamp01(a / sw.mix)) : 1;
 
   // свои картинки/видео: фигура — вырезанные из фона фото, иначе первое; остальные видео/фото — мрачный фон
   const pics = lyrics.pics ?? [];
@@ -381,10 +410,11 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
     const next = shots[live.n + 1];
     // тот же текст дальше (слог → слово): уже стоит на месте, не гасим и не проявляем заново
     const more = !!next && next.wi === live.wi && !!next.text;
-    const inn = sw.inn ? ease(clamp01((a + 1 / fps) / Math.min(sw.inn, len * 0.5))) : 1;
+    const hard = live.bk === "drop" && shots[live.n - 1]?.bk !== "drop"; // слово, на которое пришёлся дроп
+    const inn = sw.inn && !hard ? ease(clamp01((a + 1 / fps) / Math.min(sw.inn, len * 0.5))) : 1;
     const o = t - live.t1;
     const out = o < 0 ? 0 : clamp01(o / Math.max(0.001, sw.out));
-    if (o >= 0 && (!sw.out || out >= 1)) return null;
+    if (o >= 0 && (!sw.out || out >= 1 || (next?.bk === "drop" && live.bk !== "drop"))) return null;
     const op = (o < 0 ? inn : sw.keep * Math.pow(1 - out, more ? 1 : 1.5));
     const full = live.full;
     // размер — по всему слову: слог стоит на своём месте и размере
@@ -481,7 +511,6 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const lines = gk > 0 && rnd(`sil-lnon${Math.floor(frame / 2)}`) < 0.75 ? Array.from({ length: 3 + Math.floor(rnd(`sil-lnn${Math.floor(frame / 2)}`) * 2) }, (_, j) => 0.3 + rnd(`sil-ln${Math.floor(frame / 2)}${j}`) * 0.45) : [];
 
   // проход: pp — где тень (0 — ещё слева за кадром, 1 — ушла вправо, это дроп), hit — вспышка на дропе (1 → 0)
-  const dropAt = Math.min(duration, lyrics.dropAt ?? duration * 0.6);
   const pp = pass && !off.has("figure") ? clamp01(1 - (dropAt - t) / Math.min(PASS_LEN, dropAt)) : 0;
   const walking = pp > 0 && pp < 1;
   const u = 2 * pp - 1;
