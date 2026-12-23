@@ -35,7 +35,8 @@ export type BgPic = {
   kind: "image" | "video";
   w?: number;
   h?: number;
-  role?: string; // "hero" — главная картинка, "texture" — просвечивает фоном
+  role?: string; // "hero" — главная картинка, "texture" — просвечивает фоном, "back" — только фон («Силуэт»)
+  crop?: number[]; // поля скана, которые срезаем: [слева, сверху, справа, снизу] в долях
   cut?: string; // статуя без фона (PNG) — стоит отдельно поверх коллажа
   cw?: number;
   ch?: number;

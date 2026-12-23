@@ -5,6 +5,7 @@
 // при следующих эдитах сначала берём из запаса, в интернет идём, только если его не хватает.
 import { httpFetch } from "./net.mjs";
 import path from "node:path";
+import { createGothic } from "./gothic.mjs";
 import fs from "node:fs";
 
 const API = "https://commons.wikimedia.org/w/api.php";
@@ -247,6 +248,12 @@ export const createAutoPics = (ROOT, MEDIA, cutout) => {
       return {};
     }
   };
+  const shrink = async (file) => {
+    const sharp = (await import("sharp")).default;
+    const b = await sharp(fs.readFileSync(file)).resize(1920, 1920, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
+    fs.writeFileSync(file, b);
+  };
+  const gothic = createGothic({ dir: DIR, get: httpFetch, shrink });
   const save = (v) => fs.writeFileSync(STORE, JSON.stringify(v, null, 1));
 
   const download = async (c) => {
@@ -261,6 +268,13 @@ export const createAutoPics = (ROOT, MEDIA, cutout) => {
 
   // count картинок для подстиля sub, кроме тех, что уже в ролике (exclude — их id)
   return async (sub, count, exclude = []) => {
+    // «Силуэт» — своя подборка с archive.org (gothic.mjs)
+    if (sub === "silhouette") {
+      const seen = load().gothicSeen ?? [];
+      const r = await gothic(count, exclude, seen);
+      save({ ...load(), gothicSeen: r.seen });
+      return r.pics;
+    }
     const themes = THEMES[sub];
     if (!themes) throw new Error("для этого подстиля картинки не ищу");
     const store = load();

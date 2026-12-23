@@ -115,7 +115,7 @@ export const Wizard: React.FC<Props> = (p) => {
   const needs: Need[] = style?.needs ?? [];
   const haveTrack = !!p.trackName;
   const haveClips = p.clipNames.length > 0;
-  const ownFigure = !!style?.preset.lyricsSub?.startsWith("silhouette"); // «Силуэт»: картинки сами не ищем — фигура своя или нарисованная
+  const ownFigure = !!style?.preset.lyricsSub?.startsWith("silhouette"); // «Силуэт»: свои файлы — это фигура, фон студия подбирает сама
   const dancesBusy = p.dances.status === "working";
   const ready = (!needs.includes("track") || haveTrack) && (!needs.includes("videos") || haveClips) && !p.uploading && !dancesBusy;
 
@@ -362,7 +362,7 @@ export const Wizard: React.FC<Props> = (p) => {
                 <Row
                   state={picsDone ? "done" : "busy"}
                   title={p.picsStatus === "error" ? "Картинки не нашлись — фон нарисую сам" : "Подбираю картинки для фона"}
-                  hint="Статуи, ангелы, ноты из свободного архива Wikimedia. Потом можно заменить во вкладке «Стиль»"
+                  hint={`${ownFigure ? "Соборы, руины, луна из музея Метрополитен" : "Статуи, ангелы, ноты из свободного архива Wikimedia"}. Потом можно заменить во вкладке «Стиль»`}
                 />
               )}
               {wantClips && (

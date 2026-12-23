@@ -270,6 +270,31 @@ const Torn: React.FC<{ id: string; fs: number; seed: number; holes: boolean }> =
 );
 
 // Грязь на фоне: дым на чёрном, пятна на бумаге, разводы на красном — своя на каждой склейке
+// Мрачная картинка на фоне: поля скана срезаны, цвет берёт у гаммы (luminosity), медленно наезжает
+const Art: React.FC<{ p: BgPic; W: number; H: number; kind: Kind; t: number; n: number }> = ({ p, W, H, kind, t, n }) => {
+  const [l, up, r, dn] = p.crop ?? [0, 0, 0, 0];
+  const iw = p.w ?? W;
+  const ih = p.h ?? H;
+  const k = Math.max(W / (iw * (1 - l - r)), H / (ih * (1 - up - dn)));
+  // лишнее по высоте режем больше снизу: своды и небо важнее земли
+  const x = W / 2 - k * iw * (l + (1 - l - r) / 2);
+  const y = -k * ih * up - (k * ih * (1 - up - dn) - H) * 0.35;
+  const z = 1.03 + 0.012 * Math.min(6, t);
+  return (
+    <AbsoluteFill
+      style={{
+        mixBlendMode: kind === "paper" ? "multiply" : "luminosity",
+        opacity: kind === "dark" ? 0.62 : kind === "paper" ? 0.5 : 0.5,
+        filter: kind === "paper" ? "grayscale(1) contrast(1.25) brightness(1.05)" : "grayscale(1) contrast(1.3) brightness(0.62)",
+        WebkitMaskImage: "radial-gradient(ellipse at 50% 45%, #000 50%, transparent 96%)",
+        maskImage: "radial-gradient(ellipse at 50% 45%, #000 50%, transparent 96%)",
+      }}
+    >
+      <Img src={p.src} style={{ position: "absolute", left: x, top: y, width: k * iw, height: k * ih, maxWidth: "none", scale: z.toFixed(4), transformOrigin: `${W / 2 - x + (n % 2 ? 0.12 : -0.12) * W}px ${H * 0.42 - y}px` }} />
+    </AbsoluteFill>
+  );
+};
+
 const BgTex: React.FC<{ W: number; H: number; kind: Kind; dirt: string; seed: number; id: string; shift: number }> = ({ W, H, kind, dirt, seed, id, shift }) => {
   // цвет пятен и как шум превращается в прозрачность (k·шум + b)
   const [k, b, op, blend] = kind === "dark" ? [1.8, -0.85, 0.28, "screen"] : kind === "paper" ? [3.2, -1.55, 0.8, "multiply"] : [2.6, -1.05, 0.9, "multiply"];
@@ -535,10 +560,11 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const m = before && sw.mix && key !== "drop" ? ease(clamp01(a / sw.mix)) : 1;
 
   // свои картинки/видео: фигура — вырезанные из фона фото, иначе первое; остальные видео/фото — мрачный фон
-  const pics = lyrics.pics ?? [];
+  const back = (lyrics.pics ?? []).filter((p) => p.role === "back"); // мрачные картинки, которые нашла студия, — только фон
+  const pics = (lyrics.pics ?? []).filter((p) => p.role !== "back");
   const cutPics = pics.filter((p) => p.cut);
   const figPool = cutPics.length ? cutPics : pics.slice(0, 1);
-  const bgPool = pics.filter((p) => !figPool.includes(p));
+  const bgPool = [...pics.filter((p) => !figPool.includes(p)), ...back];
   const lineOf = (x: Shot | null) => (sw.line ? (x?.ln ?? 0) : Math.max(0, words.slice(0, (x?.wi ?? 0) + 1).filter((w, j) => j === 0 || w.br).length - 1));
   const lineNo = lineOf(shot);
   const pic = figPool.length ? figPool[lineNo % figPool.length] : null;
@@ -676,7 +702,8 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
         {/* фон: неровный свет и грязь, своя на каждой склейке */}
         <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${40 + 20 * r("lx")}% ${35 + 20 * r("ly")}%, ${sc.bg} 0%, ${sc.bg} 22%, ${sc.bg2} 110%)` }} />
         <BgTex W={W} H={H} kind={sc.kind} dirt={sc.dirt} seed={Math.floor(r("t") * 500)} id={`sil-tex-${x?.n ?? -1}`} shift={-Math.min(4.5, (x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t)) * W * 0.01} />
-        {!off.has("gloom") && (
+        {!off.has("gloom") && bgPic?.role === "back" && <Art p={bgPic} W={W} H={H} kind={sc.kind} t={x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t} n={ln} />}
+        {!off.has("gloom") && bgPic?.role !== "back" && (
           <AbsoluteFill
             style={{
               opacity: gloomOp,

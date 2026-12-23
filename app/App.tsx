@@ -109,6 +109,7 @@ export type Settings = {
   lyricsTint: string; // «Титры» → «Психея»: цвет (blue | blood | emerald | sepia)
   lyricsSwap: string; // «Титры» → «Силуэт»: как меняются слова (SIL_SWAPS)
   lyricsGamma: string; // «Силуэт»: цветовая гамма (SIL_GAMMAS)
+  lyricsArt: boolean; // «Силуэт»: мрачные картинки на фоне (archive.org)
   lyricsNod: boolean; // «Силуэт»: тени качаются в бит
   lyricsSub: string; // «Титры»: подстиль ("" — обычные, "psyche" — Психея; список — TITRY_SUBS в editStyles.ts)
   lyricsOff: string[]; // «Титры»: выключенные части подстиля (рамка телефона, зерно, снег… — OFF_PARTS в director.tsx)
@@ -240,6 +241,7 @@ const DEFAULTS: Settings = {
   lyricsTint: "bw",
   lyricsSwap: "cut",
   lyricsGamma: "blood",
+  lyricsArt: true,
   lyricsNod: true,
   rate: RATE_DEFAULTS,
 };
@@ -747,9 +749,12 @@ export const App: React.FC = () => {
   // ---- Картинки для фона подстилей «Титров» — студия находит их сама (server: autopics.mjs) ----
   // В «Психее» нет картинок → сразу ищем 6 штук (статуи, ангелы, ноты…) и кладём в «Клипы».
   // Свои картинки Кирилла остаются и идут первыми; найденные можно заменить по одной или все.
-  const AUTO_COUNT = 6;
+  // «Силуэт» — мрачные картинки музея Метрополитен с archive.org (gothic.mjs): на каждый трек новые
+  const sil = s.lyricsSub.startsWith("silhouette");
+  const AUTO_COUNT = sil ? 8 : 6;
+  const autoKey = sil ? "silhouette" : s.lyricsSub; // у «Силуэта» и «Прохода» картинки общие
   // подстили, которым студия сама ищет фон (темы поиска — в autopics.mjs)
-  const autoSub = ["psyche", "panel", "nostalgia", "objects"].includes(s.lyricsSub);
+  const autoSub = ["psyche", "panel", "nostalgia", "objects"].includes(s.lyricsSub) || (sil && s.lyricsArt);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoErr, setAutoErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -759,12 +764,12 @@ export const App: React.FC = () => {
     const r = await fetch("/api/autopics", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sub: s.lyricsSub, count, exclude }),
+      body: JSON.stringify({ sub: autoKey, count, exclude }),
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "не получилось");
     return (
-      d.pics as { id: string; name: string; url: string; w: number; h: number; role?: string; cut?: string; cw?: number; ch?: number; author?: string; license?: string }[]
+      d.pics as { id: string; name: string; url: string; w: number; h: number; role?: string; cut?: string; cw?: number; ch?: number; crop?: number[]; author?: string; license?: string }[]
     ).map(
       (p): Clip => ({
         name: p.name,
@@ -774,7 +779,11 @@ export const App: React.FC = () => {
         width: p.w,
         height: p.h,
         auto: p.id,
-        autoSub: s.lyricsSub,
+        autoSub: autoKey,
+        autoTrack: track?.url,
+        crop: p.crop,
+        // фон «Силуэта» не монтируется под бит — лица, головы и яркость в нём не ищем
+        ...(sil ? { luma: 0.3, face: null, faceVer: FACE_VER, headVer: HEAD_VER } : {}),
         // лицензии CC BY просят указать автора — запоминаем, кнопка «Авторы фото» соберёт текст
         credit: /by/i.test(p.license ?? "") ? `${p.author || "автор неизвестен"} (${p.license}, Wikimedia Commons)` : undefined,
         role: p.role,
@@ -832,13 +841,14 @@ export const App: React.FC = () => {
   }, [lyricsMode, s.lyricsSub, clips]);
   useEffect(() => {
     // пока в мастере не нажали «Собрать эдит» — ждём (стиль ещё могут поменять)
-    if ((wizard && !building) || !lyricsMode || !autoSub || autoBusy) return;
+    if ((wizard && !building) || !lyricsMode || !autoSub || autoBusy || (sil && !track)) return;
     // свои картинки Кирилла остаются; найденные для другого подстиля — меняем на свои
     const own = clips.filter((c) => !c.auto);
-    const mine = clips.filter((c) => c.auto && (c.autoSub ?? "psyche") === s.lyricsSub);
+    const mine = clips.filter((c) => c.auto && (c.autoSub ?? "psyche") === autoKey && (!sil || c.autoTrack === track?.url));
     // всё на месте: картинки есть и все — свои или найденные для этого подстиля
-    if (clips.length && own.length + mine.length === clips.length) return;
-    const key = `${track?.url ?? ""}|${s.lyricsSub}`;
+    // («Силуэту» своё фото — это фигура, фон к ней ищем всё равно)
+    if ((sil ? mine.length : clips.length) && own.length + mine.length === clips.length) return;
+    const key = `${track?.url ?? ""}|${autoKey}`;
     if (autoTried.current === key) return; // уже пробовали для этого эдита — не долбим сервер
     autoTried.current = key;
     autoRun(async () => {
@@ -1507,7 +1517,7 @@ export const App: React.FC = () => {
             sub: s.lyricsSub,
             dropAt: passDrop === undefined ? undefined : passDrop - start,
             // подстилям с фоном (Психея) — картинки и видео из «Клипов»
-            pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
+            pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, crop: c.crop, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
             swap: s.lyricsSwap,
             gamma: s.lyricsGamma,
@@ -2557,6 +2567,16 @@ export const App: React.FC = () => {
                           label="Тени качаются в бит"
                           hint="Выключи — будут стоять неподвижно"
                         />
+                        <Switch
+                          on={s.lyricsArt}
+                          onChange={(v) => {
+                            set("lyricsArt", v);
+                            autoTried.current = ""; // включили снова — картинки подбираем заново
+                            if (!v) setClips((cs) => cs.filter((c) => c.autoSub !== "silhouette"));
+                          }}
+                          label="Мрачные картинки на фоне"
+                          hint="Соборы, руины, луна — на каждый трек новые"
+                        />
                       </div>
                       <span className="label">Цвета</span>
                       <div className="lyrAnims">
@@ -2638,11 +2658,11 @@ export const App: React.FC = () => {
                             ? "Ищу картинки…"
                             : autoErr
                               ? `Не нашёл: ${autoErr}`
-                              : "Нашёл сам в свободном архиве Wikimedia. Нажми на картинку — заменю, свои (фото и видео) — перетащи в окно"}
+                              : (sil ? "Музей Метрополитен, archive.org. " : "Нашёл сам в свободном архиве Wikimedia. ") + "Нажми на картинку — заменю, свои (фото и видео) — перетащи в окно"}
                         </span>
                       </div>
                       {s.lyricsSub === "psyche" && <span className="label">Цвет</span>}
-                      <div className="lyrAnims" hidden={s.lyricsSub !== "psyche"}>
+                      <div className="lyrAnims" style={s.lyricsSub === "psyche" ? undefined : { display: "none" }}>
                         {PSY_TINTS.map((c) => (
                           <button
                             key={c.key}
@@ -3414,7 +3434,7 @@ export const App: React.FC = () => {
           ready={splash !== "on"}
           hasPrev={prevSaved || clips.length > 0 || !!track}
           trackName={track?.name ?? null}
-          clipNames={clips.map((c) => c.name)}
+          clipNames={clips.filter((c) => c.role !== "back").map((c) => c.name)}
           uploading={Object.keys(uploads).length > 0}
           coverUrl={cover}
           onCover={() => coverInput.current?.click()}

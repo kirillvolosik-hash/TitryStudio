@@ -12,7 +12,7 @@ import { APP_HIDDEN_SUBS, TITRY_APP } from "./flavor";
 // Не входят только то, что своё у каждого ролика: начало куска трека, ÷2/×2 темпа.
 // Правила подбора кусков (не брать заход в кадр, плавный стык, кадр под танцора)
 // работают всегда и от пресета не зависят.
-export const UDIESTYLE: Omit<Settings, "formatOwn" | "start" | "tempo" | "title" | "introTitle" | "introSub" | "plateTitle" | "lyricsText" | "lyricsSize" | "lyricsFont" | "lyricsAnim" | "lyricsFadeIn" | "lyricsFadeOut" | "lyricsMove" | "lyricsEcho" | "lyricsStrobe" | "lyricsSmear" | "lyricsGlass" | "lyricsBg" | "lyricsPlace" | "lyricsSub" | "lyricsOff" | "lyricsTint" | "lyricsSwap" | "lyricsNod" | "lyricsGamma" | "rate"> = {
+export const UDIESTYLE: Omit<Settings, "formatOwn" | "start" | "tempo" | "title" | "introTitle" | "introSub" | "plateTitle" | "lyricsText" | "lyricsSize" | "lyricsFont" | "lyricsAnim" | "lyricsFadeIn" | "lyricsFadeOut" | "lyricsMove" | "lyricsEcho" | "lyricsStrobe" | "lyricsSmear" | "lyricsGlass" | "lyricsBg" | "lyricsPlace" | "lyricsSub" | "lyricsOff" | "lyricsTint" | "lyricsSwap" | "lyricsNod" | "lyricsArt" | "lyricsGamma" | "rate"> = {
   format: "1:1",
   length: 0,
   cutEvery: 4,
