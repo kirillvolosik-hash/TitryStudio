@@ -7,7 +7,7 @@ import {
   FPS,
   Look,
 } from "../remotion/BeatVideo";
-import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_SWAPS, toLines } from "../remotion/Lyrics";
+import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_GAMMAS, SIL_SWAPS, toLines } from "../remotion/Lyrics";
 import { Analysis, Drop, SPEC_BANDS, analyzeTrack, findDrops, suggestStart } from "./beats";
 import { Clip, alternativeMoment, beatSnap, buildSegments, goodMoments, snapMoment } from "./plan";
 import { AiStatus, Assistant, ChatMsg } from "./Assistant";
@@ -107,6 +107,7 @@ export type Settings = {
   lyricsPlace: string; // «Титры»: "grow" — строка растёт из центра; "fixed" — слова на своих местах
   lyricsTint: string; // «Титры» → «Психея»: цвет (blue | blood | emerald | sepia)
   lyricsSwap: string; // «Титры» → «Силуэт»: как меняются слова (SIL_SWAPS)
+  lyricsGamma: string; // «Силуэт»: цветовая гамма (SIL_GAMMAS)
   lyricsNod: boolean; // «Силуэт»: тени качаются в бит
   lyricsSub: string; // «Титры»: подстиль ("" — обычные, "psyche" — Психея; список — TITRY_SUBS в editStyles.ts)
   lyricsOff: string[]; // «Титры»: выключенные части подстиля (рамка телефона, зерно, снег… — OFF_PARTS в director.tsx)
@@ -226,6 +227,7 @@ const DEFAULTS: Settings = {
   lyricsOff: [],
   lyricsTint: "bw",
   lyricsSwap: "cut",
+  lyricsGamma: "blood",
   lyricsNod: true,
   rate: RATE_DEFAULTS,
 };
@@ -1496,6 +1498,7 @@ export const App: React.FC = () => {
             pics: clips.map((c) => ({ src: c.url, kind: c.kind, w: c.width, h: c.height, role: c.role, cut: c.cut || undefined, cw: c.cutW, ch: c.cutH })),
             tint: s.lyricsTint,
             swap: s.lyricsSwap,
+            gamma: s.lyricsGamma,
             nod: s.lyricsNod,
             trans: s.lyricsSub === "objects" ? trans : undefined,
             // режиссура руками: строки, эффекты и камера (время — от начала ролика)
@@ -2541,6 +2544,28 @@ export const App: React.FC = () => {
                           label="Тени качаются в бит"
                           hint="Выключи — будут стоять неподвижно"
                         />
+                      </div>
+                      <span className="label">Цвета</span>
+                      <div className="lyrAnims">
+                        {SIL_GAMMAS.map((x) => (
+                          <button
+                            key={x.key}
+                            className={`lyrAnim ${s.lyricsGamma === x.key ? "on" : ""}`}
+                            aria-pressed={s.lyricsGamma === x.key}
+                            onClick={() => {
+                              set("lyricsGamma", x.key);
+                              if (!playerRef.current?.isPlaying()) previewLine();
+                            }}
+                          >
+                            <b>{x.label}</b>
+                            <span>{x.hint}</span>
+                            <i className="gamDots" aria-hidden="true">
+                              {x.dots.map((c) => (
+                                <i key={c} style={{ background: c }} />
+                              ))}
+                            </i>
+                          </button>
+                        ))}
                       </div>
                       <span className="label">Смена слов</span>
                       <div className="lyrAnims">

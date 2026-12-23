@@ -53,6 +53,7 @@ export type LyricsProps = {
   smear?: number; // «Из слова»: сила размытия при выезде слова (1 — как в примере, 0 — без размытия)
   strobe?: number; // стробоскоп: насколько темнеет кадр на каждой второй четверти доли (0 — нет)
   swap?: string; // «Силуэт»: как меняются слова — ключ из SIL_SWAPS
+  gamma?: string; // «Силуэт»: цветовая гамма — ключ из SIL_GAMMAS
   nod?: boolean; // «Силуэт»: тени качаются в бит (false — стоят)
   tint?: string; // цвет подстиля «Психея»: bw | blue | blood | emerald | sepia
   trans?: Record<string, string>; // «Перевод»: строка (слова через пробел, без знаков) → перевод
@@ -207,6 +208,16 @@ export const orderWords = (words: LyricWord[], dirs?: Record<string, LineDir>): 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 // «Силуэт»: как меняются слова (настройки каждой — SWAPS в Silhouette.tsx)
+// «Силуэт»: цветовые гаммы (сами цвета — GAMMAS в Silhouette.tsx); dots — цвета для кнопки
+export const SIL_GAMMAS: { key: string; label: string; hint: string; dots: [string, string, string] }[] = [
+  { key: "blood", label: "Кровь", hint: "красный удар на дропе", dots: ["#090808", "#cfc5b2", "#b51d27"] },
+  { key: "ice", label: "Лёд", hint: "холодный синий, ночь", dots: ["#07090b", "#bccbd4", "#1f6ea8"] },
+  { key: "acid", label: "Яд", hint: "кислотно-зелёный, злой", dots: ["#080a06", "#c9ccb0", "#6f9c1c"] },
+  { key: "lamp", label: "Фонарь", hint: "тёплый оранжевый, улица", dots: ["#0a0807", "#d6c4a0", "#cc7a18"] },
+  { key: "violet", label: "Ультрафиолет", hint: "тёмно-фиолетовый, клуб", dots: ["#08070b", "#c6bed2", "#6a2cb4"] },
+  { key: "noir", label: "Нуар", hint: "чёрно-белый, дроп белый", dots: ["#080808", "#9c9c9a", "#ecebe8"] },
+  { key: "cinema", label: "Кино", hint: "бирюзовый, дроп оранжевый", dots: ["#1b3236", "#7fb3ae", "#d9541c"] },
+];
 export const SIL_SWAPS: { key: string; label: string; hint: string }[] = [
   { key: "cut", label: "Резкая", hint: "по слогам, на каждой склейке новый цвет" },
   { key: "soft", label: "Мягкая склейка", hint: "цвета те же, но кадры перетекают" },

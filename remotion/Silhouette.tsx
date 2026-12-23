@@ -30,16 +30,94 @@ const HOLD = 0.7; // сек: слово держится после конца, 
 const RECUT = 0.42; // сек: долгий слог перекрашивается склейкой
 
 type Kind = "dark" | "paper" | "red";
-type Scheme = { kind: Kind; bg: string; bg2: string; ink: string; glow: string };
-const DARK = { kind: "dark" as const, bg: "#2a2826", bg2: "#090808" };
-const PAPER = { kind: "paper" as const, bg: "#cfc5b2", bg2: "#6f6555" };
-const RED = { kind: "red" as const, bg: "#b51d27", bg2: "#3d0608" };
-const SCHEMES: Scheme[] = [
-  { ...DARK, ink: "#c4142a", glow: "200,25,40" }, // чёрный фон, красные буквы
-  { ...DARK, ink: "#ddd2bf", glow: "235,225,205" }, // чёрный фон, бумажные буквы
-  { ...PAPER, ink: "#121111", glow: "0,0,0" }, // бумага, чёрные буквы
-  { ...RED, ink: "#121111", glow: "0,0,0" }, // красный фон, чёрные буквы
-];
+// dirt — цвет грязи на фоне (доли 0–1)
+type Scheme = { kind: Kind; bg: string; bg2: string; ink: string; glow: string; dirt: string };
+// Цветовая гамма: чёрный фон, светлый («бумага»), яркий (на дропе), светлые и цветные буквы.
+// line — тонкие линии глитча, light — свет за прохожей тенью
+type Gamma = {
+  dark: [string, string, string]; // фон в середине, по краям, грязь
+  paper: [string, string, string];
+  main: [string, string, string];
+  pale: [string, string]; // светлые буквы, их свечение
+  ink: [string, string]; // цветные буквы, их свечение
+  line: string;
+  light: string;
+};
+const GAMMAS: Record<string, Gamma> = {
+  blood: {
+    dark: ["#2a2826", "#090808", "0.6 0.58 0.55"],
+    paper: ["#cfc5b2", "#6f6555", "0.32 0.22 0.12"],
+    main: ["#b51d27", "#3d0608", "0.08 0 0"],
+    pale: ["#ddd2bf", "235,225,205"],
+    ink: ["#c4142a", "200,25,40"],
+    line: "185,28,40",
+    light: "225,30,45",
+  },
+  ice: {
+    dark: ["#22282d", "#07090b", "0.5 0.57 0.63"],
+    paper: ["#bccbd4", "#55666f", "0.12 0.2 0.27"],
+    main: ["#1f6ea8", "#061a2e", "0 0.02 0.07"],
+    pale: ["#d6e3ea", "205,228,240"],
+    ink: ["#3f9fe0", "50,145,220"],
+    line: "70,165,230",
+    light: "60,150,225",
+  },
+  acid: {
+    dark: ["#262a22", "#080a06", "0.56 0.6 0.5"],
+    paper: ["#c9ccb0", "#676b4c", "0.2 0.24 0.08"],
+    main: ["#6f9c1c", "#14230a", "0.02 0.05 0"],
+    pale: ["#dfe3c8", "226,234,196"],
+    ink: ["#93cc22", "140,205,35"],
+    line: "150,210,40",
+    light: "140,205,45",
+  },
+  lamp: {
+    dark: ["#2b2621", "#0a0807", "0.62 0.56 0.48"],
+    paper: ["#d6c4a0", "#75603c", "0.34 0.21 0.07"],
+    main: ["#cc7a18", "#3b1a04", "0.09 0.03 0"],
+    pale: ["#ead9b8", "245,225,180"],
+    ink: ["#ee9526", "235,145,35"],
+    line: "240,150,45",
+    light: "240,150,50",
+  },
+  violet: {
+    dark: ["#27242d", "#08070b", "0.57 0.53 0.64"],
+    paper: ["#c6bed2", "#5f566f", "0.2 0.14 0.29"],
+    main: ["#6a2cb4", "#190632", "0.03 0 0.07"],
+    pale: ["#ded6e8", "224,212,240"],
+    ink: ["#a057f2", "150,75,240"],
+    line: "165,90,245",
+    light: "150,75,235",
+  },
+  noir: {
+    dark: ["#282828", "#080808", "0.58 0.58 0.58"],
+    paper: ["#9c9c9a", "#3f3f3e", "0.14 0.14 0.14"],
+    main: ["#ecebe8", "#8b8a87", "0.3 0.3 0.3"],
+    pale: ["#b9b8b5", "190,190,188"],
+    ink: ["#ffffff", "255,255,255"],
+    line: "235,235,235",
+    light: "240,240,240",
+  },
+  cinema: {
+    dark: ["#1b3236", "#050e11", "0.35 0.58 0.6"],
+    paper: ["#7fb3ae", "#245155", "0.03 0.2 0.22"],
+    main: ["#d9541c", "#4a1204", "0.1 0.02 0"],
+    pale: ["#cfe6e0", "190,232,225"],
+    ink: ["#f26a2a", "240,105,40"],
+    line: "242,110,45",
+    light: "240,105,45",
+  },
+};
+const schemesOf = (g: Gamma): Scheme[] => {
+  const of = (kind: Kind, [bg, bg2, dirt]: [string, string, string], [ink, glow]: [string, string]) => ({ kind, bg, bg2, dirt, ink, glow });
+  const black: [string, string] = ["#121111", "0,0,0"];
+  return [
+    of("dark", g.dark, g.ink), // чёрный фон, цветные буквы
+    of("dark", g.dark, g.pale), // чёрный фон, светлые буквы
+    of("paper", g.paper, black), // бумага, чёрные буквы
+    of("red", g.main, black), // яркий фон (в «Крови» красный), чёрные буквы
+  ];
+};
 const WEIGHTS = [0.14, 0.38, 0.33, 0.15];
 
 const VOWELS = new Set([..."АЕЁИОУЫЭЮЯAEIOUY"]);
@@ -53,17 +131,17 @@ const firstSyl = (s: string) => {
 // Склейка: что на экране с t0 по t1
 type Shot = { t0: number; t1: number; text: string; full: string; wi: number; sc: Scheme; key: string; n: number; bk: string; ln: number }; // bk — чей фон (склейка или строка), ln — номер строки
 
-const pickScheme = (key: string, prev: Scheme | null, fixed: boolean) => {
-  if (fixed) return SCHEMES[1];
+const pickScheme = (S: Scheme[], key: string, prev: Scheme | null, fixed: boolean) => {
+  if (fixed) return S[1];
   for (let tries = 0; tries < 6; tries++) {
     let x = rnd(`sil-c${key}${tries}`);
     let j = 0;
     while (j < WEIGHTS.length - 1 && x > WEIGHTS[j]) x -= WEIGHTS[j++];
-    const s = SCHEMES[j];
+    const s = S[j];
     // подряд — другой фон (кроме чёрного: красные и светлые буквы на чёрном могут идти подряд)
     if (!prev || s.kind !== prev.kind || (s.kind === "dark" && s.ink !== prev.ink)) return s;
   }
-  return SCHEMES[(SCHEMES.indexOf(prev!) + 2) % SCHEMES.length];
+  return S[(S.indexOf(prev!) + 2) % S.length];
 };
 
 // Как меняются слова (Кирилл выбирает сам: «Стиль» → «Смена слов»). Резкие склейки по слогам ему резали глаз (2026-12-23)
@@ -89,7 +167,7 @@ const SWAPS: Record<string, Swap> = {
   trail: { ...CUT, line: true, syl: false, recut: false, mix: 0.5, inn: 0.1, out: 0.75, blurOut: 0.007, keep: 0.4, calm: 0.25, tail: 3 },
 };
 const ease = (x: number) => x * x * (3 - 2 * x);
-const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap, drop: number | null) => {
+const buildShots = (S: Scheme[], words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap, drop: number | null) => {
   const shots: Shot[] = [];
   const lines = toLines(words);
   const first = new Set(lines.map((l) => l.words[0]));
@@ -103,7 +181,7 @@ const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap
   // до дропа спокойно, потом бьёт. Без перетекания: bk "drop"
   let hit = drop === null || fixed;
   let bk = "line0";
-  const calmBefore = (sc: Scheme, t1: number) => (!hit && drop !== null && sc.kind === "red" && t1 > drop - 0.8 ? SCHEMES[prev === SCHEMES[1] ? 2 : 1] : sc);
+  const calmBefore = (sc: Scheme, t1: number) => (!hit && drop !== null && sc.kind === "red" && t1 > drop - 0.8 ? S[prev === S[1] ? 2 : 1] : sc);
   const push = (t0: number, t1: number, text: string, full: string, wi: number) => {
     if (!hit && drop !== null && drop > t0 + 0.02 && drop < t1 - 0.02) {
       push(t0, drop, text, full, wi);
@@ -114,7 +192,7 @@ const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap
     if (now) {
       hit = true;
       bk = "drop";
-      lineSc = SCHEMES[3];
+      lineSc = S[3];
     }
     // долгий кусок — несколько склеек того же текста в новых цветах
     const parts = sw.recut ? Math.max(1, Math.round((t1 - t0) / RECUT)) : 1;
@@ -124,8 +202,8 @@ const buildShots = (words: LyricWord[], fixed: boolean, bySyl: boolean, sw: Swap
       const start = now && p === 0;
       // без строк (резкая, мягкая) красный держим около секунды — иначе его съедает вспышка
       const red = start || (!sw.line && hit && drop !== null && !fixed && t0 + p * d >= drop - 0.02 && t0 + p * d < drop + 0.8);
-      if (sw.line && !lineSc) lineSc = calmBefore(pickScheme(`line${line}`, prev, fixed), lineEnd);
-      const sc = red ? SCHEMES[3] : sw.line ? lineSc! : calmBefore(pickScheme(key, prev, fixed), t0 + (p + 1) * d);
+      if (sw.line && !lineSc) lineSc = calmBefore(pickScheme(S, `line${line}`, prev, fixed), lineEnd);
+      const sc = red ? S[3] : sw.line ? lineSc! : calmBefore(pickScheme(S, key, prev, fixed), t0 + (p + 1) * d);
       prev = sc;
       shots.push({ t0: t0 + p * d, t1: t0 + (p + 1) * d, text, full, wi, sc, key, n: shots.length, bk: sw.line ? bk : start ? "drop" : key, ln: line });
     }
@@ -192,11 +270,10 @@ const Torn: React.FC<{ id: string; fs: number; seed: number; holes: boolean }> =
 );
 
 // Грязь на фоне: дым на чёрном, пятна на бумаге, разводы на красном — своя на каждой склейке
-const BgTex: React.FC<{ W: number; H: number; kind: Kind; seed: number; id: string; shift: number }> = ({ W, H, kind, seed, id, shift }) => {
+const BgTex: React.FC<{ W: number; H: number; kind: Kind; dirt: string; seed: number; id: string; shift: number }> = ({ W, H, kind, dirt, seed, id, shift }) => {
   // цвет пятен и как шум превращается в прозрачность (k·шум + b)
-  const [rgb, k, b, op, blend] =
-    kind === "dark" ? ["0.6 0.58 0.55", 1.8, -0.85, 0.28, "screen"] : kind === "paper" ? ["0.32 0.22 0.12", 3.2, -1.55, 0.8, "multiply"] : ["0.08 0 0", 2.6, -1.05, 0.9, "multiply"];
-  const [r, g, bl] = (rgb as string).split(" ");
+  const [k, b, op, blend] = kind === "dark" ? [1.8, -0.85, 0.28, "screen"] : kind === "paper" ? [3.2, -1.55, 0.8, "multiply"] : [2.6, -1.05, 0.9, "multiply"];
+  const [r, g, bl] = dirt.split(" ");
   return (
     <svg width={W} height={H} style={{ position: "absolute", inset: 0, mixBlendMode: blend as React.CSSProperties["mixBlendMode"], opacity: op as number }}>
       <filter id={id} x="0" y="0" width="100%" height="100%">
@@ -357,8 +434,7 @@ const Gloaming: React.FC<{ t: number; W: number; H: number }> = ({ t, W, H }) =>
 );
 
 // Свет за прохожим: под буквами и центральной фигурой, чтобы не выбеливал их; чуть мерцает и разгорается к дропу
-const PassLight: React.FC<{ W: number; x: number; p: number; dark: number; red: boolean; flash: boolean; frame: number }> = ({ W, x, p, dark, red, flash, frame }) => {
-  const light = red ? "225,30,45" : "255,236,205";
+const PassLight: React.FC<{ W: number; x: number; p: number; dark: number; light: string; flash: boolean; frame: number }> = ({ W, x, p, dark, light, flash, frame }) => {
   const k = (0.55 + 0.45 * p) * (flash ? 0.8 + 0.2 * rnd(`sil-pl${Math.floor(frame / 3)}`) : 1);
   return (
     <>
@@ -376,16 +452,15 @@ const PassLight: React.FC<{ W: number; x: number; p: number; dark: number; red: 
 };
 
 // Тень на проходе. Всегда силуэт (вырезанная из фото фигура или прохожий): целое видео ехало бы прямоугольником
-const Passing: React.FC<{ W: number; H: number; x: number; p: number; red: boolean; pic: BgPic | null }> = ({
+const Passing: React.FC<{ W: number; H: number; x: number; p: number; light: string; pic: BgPic | null }> = ({
   W,
   H,
   x,
   p,
-  red,
+  light,
   pic,
 }) => {
   const bob = Math.abs(Math.sin(p * Math.PI * 3)) * H * 0.014; // шаги: корпус чуть приподнимается
-  const light = red ? "225,30,45" : "255,236,205";
   return (
     <>
       <AbsoluteFill
@@ -425,12 +500,14 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const fixed = off.has("colors");
   const bySyl = !off.has("cuts");
   const sw = SWAPS[lyrics.swap ?? "cut"] ?? CUT;
+  const gamma = GAMMAS[lyrics.gamma ?? "blood"] ?? GAMMAS.blood;
+  const schemes = React.useMemo(() => schemesOf(gamma), [gamma]);
   const dropAt = Math.min(duration, lyrics.dropAt ?? duration * 0.6);
-  const shots = React.useMemo(() => buildShots(words, fixed, bySyl && sw.syl, sw, pass ? dropAt : null), [words, fixed, bySyl, sw, pass, dropAt]);
+  const shots = React.useMemo(() => buildShots(schemes, words, fixed, bySyl && sw.syl, sw, pass ? dropAt : null), [schemes, words, fixed, bySyl, sw, pass, dropAt]);
   const si = shotAt(shots, t);
   const shot = si >= 0 ? shots[si] : null;
   // в паузе и до первого слова — цвета последней склейки (или чёрный)
-  const sc = shot?.sc ?? SCHEMES[1];
+  const sc = shot?.sc ?? schemes[1];
   const key = shot?.bk ?? "start";
   const r = (k: string) => rnd(`sil-${k}${key}`);
   // первая склейка этого фона и фон до неё
@@ -570,7 +647,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   const dark = fadeDark(t, duration, lyrics.fadeIn ?? 0, lyrics.fadeOut ?? 0);
   // фон: пока новый проявляется, под ним ещё прошлый
   const backdrop = (x: Shot | null, n: string, op: number) => {
-    const sc = x?.sc ?? SCHEMES[1];
+    const sc = x?.sc ?? schemes[1];
     const r = (k: string) => rnd(`sil-${k}${x?.bk ?? "start"}`);
     const ln = lineOf(x);
     const bgPic = bgPool.length ? bgPool[ln % bgPool.length] : null;
@@ -581,7 +658,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
       <AbsoluteFill key={n} style={{ opacity: op, isolation: "isolate" }}>
         {/* фон: неровный свет и грязь, своя на каждой склейке */}
         <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${40 + 20 * r("lx")}% ${35 + 20 * r("ly")}%, ${sc.bg} 0%, ${sc.bg} 22%, ${sc.bg2} 110%)` }} />
-        <BgTex W={W} H={H} kind={sc.kind} seed={Math.floor(r("t") * 500)} id={`sil-tex-${x?.n ?? -1}`} shift={-Math.min(4.5, (x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t)) * W * 0.01} />
+        <BgTex W={W} H={H} kind={sc.kind} dirt={sc.dirt} seed={Math.floor(r("t") * 500)} id={`sil-tex-${x?.n ?? -1}`} shift={-Math.min(4.5, (x ? t - shots.find((y) => y.bk === x.bk)!.t0 : t)) * W * 0.01} />
         {!off.has("gloom") && (
           <AbsoluteFill
             style={{
@@ -604,7 +681,7 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
       <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
         {before && m < 1 && backdrop(before, "p", 1)}
         {backdrop(shot, "n", m)}
-        {walking && <PassLight W={W} x={passX} p={pp} dark={passDark} red={sc.kind === "dark"} flash={!off.has("strobe")} frame={frame} />}
+        {walking && <PassLight W={W} x={passX} p={pp} dark={passDark} light={sc.kind === "dark" ? gamma.light : "255,236,205"} flash={!off.has("strobe")} frame={frame} />}
         {double && pic && !walking && !off.has("figure") && (
           <AbsoluteFill
             style={{ mixBlendMode: "multiply", opacity: 0.45, translate: `${(dside * W * 0.3).toFixed(1)}px ${(H * 0.1).toFixed(1)}px`, scale: "1.9", filter: `blur(${(W * 0.012).toFixed(1)}px)` }}
@@ -625,9 +702,9 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
             )}
           </AbsoluteFill>
         )}
-        {walking && <Passing W={W} H={H} x={passX} p={pp} red={sc.kind === "dark"} pic={pic?.cut ? pic : null} />}
+        {walking && <Passing W={W} H={H} x={passX} p={pp} light={sc.kind === "dark" ? gamma.light : "255,236,205"} pic={pic?.cut ? pic : null} />}
         {lines.map((y, j) => (
-          <div key={j} style={{ position: "absolute", left: 0, right: 0, top: y * H, height: Math.max(1.5, H * 0.004), background: "rgba(185,28,40,0.55)" }} />
+          <div key={j} style={{ position: "absolute", left: 0, right: 0, top: y * H, height: Math.max(1.5, H * 0.004), background: `rgba(${gamma.line},0.55)` }} />
         ))}
       </AbsoluteFill>
       {!off.has("haze") && <Gloaming t={t} W={W} H={H} />}
