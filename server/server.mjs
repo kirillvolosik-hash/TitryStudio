@@ -204,6 +204,15 @@ const renderOpts = () => ({
   ...(COMPOSITOR && !DEV ? { binariesDirectory: COMPOSITOR } : {}),
 });
 
+// Сколько кадров рисуем сразу. Remotion сам берёт половину ядер; берём все, кроме двух, — чтобы компьютером можно было пользоваться.
+// Каждый поток ест память (~1,5 ГБ с запасом), поэтому на маленькой памяти потоков меньше. На сайте (WEB) — как было
+const renderThreads = () => {
+  if (WEB) return null;
+  const cores = os.cpus().length;
+  const usual = Math.round(Math.min(8, Math.max(1, cores / 2)));
+  return Math.max(usual, Math.min(cores - 2, Math.floor(os.totalmem() / 1024 ** 3 / 1.5), 10));
+};
+
 app.post("/api/render", (req, res) => {
   const id = Date.now().toString(36);
   const props = req.body.props ?? req.body;
@@ -264,6 +273,7 @@ app.post("/api/render", (req, res) => {
       outputLocation: path.join(OUT, file),
       inputProps,
       chromiumOptions,
+      concurrency: renderThreads(),
       ...renderOpts(),
       onProgress: ({ progress }) => {
         job.progress = progress;
