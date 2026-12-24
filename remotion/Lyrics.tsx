@@ -215,21 +215,13 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const SIL_GAMMAS: { key: string; label: string; hint: string; dots: [string, string, string] }[] = [
   { key: "blood", label: "Кровь", hint: "красный удар на дропе", dots: ["#090808", "#cfc5b2", "#b51d27"] },
   { key: "ice", label: "Лёд", hint: "холодный синий, ночь", dots: ["#07090b", "#bccbd4", "#1f6ea8"] },
-  { key: "acid", label: "Яд", hint: "кислотно-зелёный, злой", dots: ["#080a06", "#c9ccb0", "#6f9c1c"] },
-  { key: "lamp", label: "Фонарь", hint: "тёплый оранжевый, улица", dots: ["#0a0807", "#d6c4a0", "#cc7a18"] },
   { key: "violet", label: "Ультрафиолет", hint: "тёмно-фиолетовый, клуб", dots: ["#08070b", "#c6bed2", "#6a2cb4"] },
-  { key: "noir", label: "Нуар", hint: "чёрно-белый, дроп белый", dots: ["#080808", "#9c9c9a", "#ecebe8"] },
-  { key: "cinema", label: "Кино", hint: "бирюзовый, дроп оранжевый", dots: ["#1b3236", "#7fb3ae", "#d9541c"] },
   // «живые»: красят весь кадр и меняются на дропе (GAMMAS → grade в Silhouette.tsx)
   { key: "lamps", label: "Два света", hint: "красный и синий, на дропе меняются местами", dots: ["#ff1f3d", "#8a3fb0", "#1f6bff"] },
-  { key: "thermal", label: "Тепловизор", hint: "тепловая камера", dots: ["#3a0f78", "#e02a5c", "#ffc23d"] },
-  { key: "negative", label: "Негатив", hint: "на дропе всё выворачивается, тени светятся", dots: ["#0a2438", "#5f9fc4", "#f4fbff"] },
-  { key: "burst", label: "Взрыв цвета", hint: "до дропа ч/б, потом цвет на каждой строке новый", dots: ["#ff3b1f", "#00c2a8", "#2a1fd6"] },
-  { key: "oil", label: "Бензин", hint: "цвета медленно переливаются", dots: ["#ff3d8b", "#7a3dff", "#22e0a0"] },
   { key: "sin", label: "Город грехов", hint: "чёрно-белый, слова красные", dots: ["#050505", "#d8d8d8", "#ff1030"] },
 ];
 // Цвета, которые переключаются на дропе: им нужен момент дропа и без «Прохода»
-export const DROP_GAMMAS = ["lamps", "negative", "burst"];
+export const DROP_GAMMAS = ["lamps"];
 // Концовки «Силуэта»: чем видны тени на чёрном
 export const SIL_OUTROS: { key: string; label: string; hint: string }[] = [
   { key: "off", label: "Без концовки", hint: "ролик просто уходит в чёрный" },

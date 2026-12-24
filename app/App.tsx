@@ -1087,6 +1087,11 @@ export const App: React.FC = () => {
     if (d) return burstIn(analysis, Math.max(start + 0.5, d.start - near), d.start + near) ?? d.start;
     return burstIn(analysis, start + length * 0.3, start + length * 0.9) ?? start + length * 0.6;
   }, [passMode, analysis, passManual, passOwn, drops, start, length]);
+  // сохранён цвет, которого больше нет, — обычная «Кровь»
+  useEffect(() => {
+    if (!SIL_GAMMAS.some((x) => x.key === s.lyricsGamma)) set("lyricsGamma", "blood");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.lyricsGamma]);
   const [showDrop, setShowDrop] = useState(0);
   useEffect(() => {
     if (!showDrop || passDrop === undefined) return;

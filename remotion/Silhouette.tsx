@@ -44,9 +44,8 @@ type Gamma = {
   light: string;
   grade?: Grade; // «живой» цвет: красит весь кадр целиком, а не только фон и буквы
 };
-// map — яркость кадра → цвет (от чёрного к белому); до дропа и после. После дропа карт может быть несколько — новая на каждой строке
-// lamps — два света с боков, на дропе меняются сторонами; oil — медленно текущие разводы
-type Grade = { before?: string[]; after?: string[][]; gain?: number; tone?: string; lamps?: [string, string]; oil?: string[] }; // gain — ярче перед картой, tone — css-фильтр всего кадра, если карты нет
+// lamps — два света с боков, на дропе меняются сторонами; tone — css-фильтр всего кадра
+type Grade = { tone?: string; lamps?: [string, string] };
 const GAMMAS: Record<string, Gamma> = {
   blood: {
     dark: ["#2a2826", "#090808", "0.6 0.58 0.55"],
@@ -66,24 +65,6 @@ const GAMMAS: Record<string, Gamma> = {
     line: "70,165,230",
     light: "60,150,225",
   },
-  acid: {
-    dark: ["#262a22", "#080a06", "0.56 0.6 0.5"],
-    paper: ["#c9ccb0", "#676b4c", "0.2 0.24 0.08"],
-    main: ["#6f9c1c", "#14230a", "0.02 0.05 0"],
-    pale: ["#dfe3c8", "226,234,196"],
-    ink: ["#93cc22", "140,205,35"],
-    line: "150,210,40",
-    light: "140,205,45",
-  },
-  lamp: {
-    dark: ["#2b2621", "#0a0807", "0.62 0.56 0.48"],
-    paper: ["#d6c4a0", "#75603c", "0.34 0.21 0.07"],
-    main: ["#cc7a18", "#3b1a04", "0.09 0.03 0"],
-    pale: ["#ead9b8", "245,225,180"],
-    ink: ["#ee9526", "235,145,35"],
-    line: "240,150,45",
-    light: "240,150,50",
-  },
   violet: {
     dark: ["#27242d", "#08070b", "0.57 0.53 0.64"],
     paper: ["#c6bed2", "#5f566f", "0.2 0.14 0.29"],
@@ -93,52 +74,21 @@ const GAMMAS: Record<string, Gamma> = {
     line: "165,90,245",
     light: "150,75,235",
   },
-  noir: {
-    dark: ["#282828", "#080808", "0.58 0.58 0.58"],
-    paper: ["#9c9c9a", "#3f3f3e", "0.14 0.14 0.14"],
-    main: ["#ecebe8", "#8b8a87", "0.3 0.3 0.3"],
-    pale: ["#b9b8b5", "190,190,188"],
-    ink: ["#ffffff", "255,255,255"],
-    line: "235,235,235",
-    light: "240,240,240",
-  },
-  cinema: {
-    dark: ["#1b3236", "#050e11", "0.35 0.58 0.6"],
-    paper: ["#7fb3ae", "#245155", "0.03 0.2 0.22"],
-    main: ["#d9541c", "#4a1204", "0.1 0.02 0"],
-    pale: ["#cfe6e0", "190,232,225"],
-    ink: ["#f26a2a", "240,105,40"],
-    line: "242,110,45",
-    light: "240,105,45",
-  },
 };
-const N = GAMMAS.noir;
+// чёрно-белая основа для «Двух светов» и «Города грехов»
+const N: Gamma = {
+  dark: ["#282828", "#080808", "0.58 0.58 0.58"],
+  paper: ["#9c9c9a", "#3f3f3e", "0.14 0.14 0.14"],
+  main: ["#ecebe8", "#8b8a87", "0.3 0.3 0.3"],
+  pale: ["#b9b8b5", "190,190,188"],
+  ink: ["#ffffff", "255,255,255"],
+  line: "235,235,235",
+  light: "240,240,240",
+};
 Object.assign(GAMMAS, {
   lamps: { ...N, main: ["#d8d6d2", "#6d6b69", "0.3 0.3 0.3"], light: "215,60,150", grade: { tone: "brightness(1.75) contrast(1.12) saturate(1.15)", lamps: ["#ff1f3d", "#1f6bff"] } },
-  thermal: { ...N, light: "255,110,40", line: "255,150,40", grade: { gain: 1.25, before: ["#05010f", "#1c0b57", "#7a118f", "#e02a5c", "#ff8a1c", "#ffe45c", "#fffbe0"], after: [["#05010f", "#1c0b57", "#7a118f", "#e02a5c", "#ff8a1c", "#ffe45c", "#fffbe0"]] } },
-  negative: { ...N, light: "150,215,255", line: "120,200,255", grade: { gain: 1.15, after: [["#f4fbff", "#b9dcef", "#5f9fc4", "#1f5a80", "#0a2438", "#020a12", "#000204"]] } },
-  burst: { ...N, light: "255,60,90", grade: { gain: 1.3, after: [["#12002e", "#5a0a6e", "#ff2e63", "#ffd23f"], ["#001a2e", "#00526b", "#00c2a8", "#f7ff8a"], ["#1a0008", "#8a0020", "#ff3b1f", "#ffd9a0"], ["#07003d", "#2a1fd6", "#4fa3ff", "#ffc2f0"]] } },
-  oil: { ...N, light: "150,110,240", line: "120,230,220", grade: { tone: "brightness(1.6) contrast(1.15) saturate(1.35)", oil: ["#ff3d8b", "#7a3dff", "#1fb6ff", "#22e0a0", "#ffc23d"] } },
   sin: { ...N, pale: ["#ff1030", "255,20,45"], ink: ["#ff1030", "255,20,45"], light: "255,20,45", line: "255,20,45", grade: { tone: "contrast(1.35) brightness(1.08)" } },
 } satisfies Record<string, Gamma>);
-const rgb01 = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-const GradeMap: React.FC<{ id: string; stops: string[]; gain: number }> = ({ id, stops, gain }) => {
-  const c = stops.map(rgb01);
-  const row = `${0.3 * gain} ${0.59 * gain} ${0.11 * gain} 0 0`;
-  const tv = (i: number) => c.map((x) => x[i].toFixed(3)).join(" ");
-  return (
-    <svg width={0} height={0} style={{ position: "absolute" }}>
-      <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feColorMatrix type="matrix" values={`${row} ${row} ${row} 0 0 0 1 0`} />
-        <feComponentTransfer>
-          <feFuncR type="table" tableValues={tv(0)} />
-          <feFuncG type="table" tableValues={tv(1)} />
-          <feFuncB type="table" tableValues={tv(2)} />
-        </feComponentTransfer>
-      </filter>
-    </svg>
-  );
-};
 // Свет поверх кадра: чёрное остаётся чёрным, всё светлое красится
 const GradeLight: React.FC<{ g: Grade; t: number; swap: boolean }> = ({ g, t, swap }) => {
   if (g.lamps) {
@@ -149,17 +99,6 @@ const GradeLight: React.FC<{ g: Grade; t: number; swap: boolean }> = ({ g, t, sw
       <>
         <AbsoluteFill style={{ background: side(1), mixBlendMode: "multiply" }} />
         <AbsoluteFill style={{ background: side(0), mixBlendMode: "screen", opacity: 0.2 }} />
-      </>
-    );
-  }
-  if (g.oil) {
-    const c = g.oil;
-    const w = (i: number, k: number) => 50 + 48 * Math.sin(t * (0.35 + 0.09 * i) + i * k);
-    const bg = c.map((x, i) => `radial-gradient(circle at ${w(i, 2.1).toFixed(1)}% ${w(i + 2, 1.7).toFixed(1)}%, ${x} 0%, ${x}00 48%)`).join(", ");
-    return (
-      <>
-        <AbsoluteFill style={{ background: `${bg}, #6a4bd0`, mixBlendMode: "multiply" }} />
-        <AbsoluteFill style={{ background: bg, mixBlendMode: "screen", opacity: 0.1 }} />
       </>
     );
   }
@@ -889,14 +828,11 @@ export const SilhouetteVideo: React.FC<SubProps & { pass?: boolean }> = ({
   };
   const grade = gamma.grade;
   const dropped = t >= dropAt;
-  const maps = dropped ? grade?.after : grade?.before && [grade.before];
-  const map = maps?.length ? maps[lineNo % maps.length] : null;
   return (
     <Nod.Provider value={{ on: lyrics.nod !== false, beats, dropAt: pass ? dropAt : 0 }}>
     <AbsoluteFill style={{ background: sc.bg2, overflow: "hidden" }}>
       {gk > 0 && <Slices id={sliceId} W={W} H={H} k={gk} seed={Math.floor(frame / 2) % 70} />}
-      {map && <GradeMap id="sil-grade" stops={map} gain={grade?.gain ?? 1} />}
-      <AbsoluteFill style={grade ? { isolation: "isolate", filter: map ? "url(#sil-grade)" : grade.tone } : undefined}>
+      <AbsoluteFill style={grade ? { isolation: "isolate", filter: grade.tone } : undefined}>
       <AbsoluteFill style={{ filter: `brightness(${flick.toFixed(3)})${off.has("haze") ? "" : ` ${COLD}`}`, transform: `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) scale(${(1.02 + 0.07 * hit).toFixed(4)})` }}>
         {before && m < 1 && backdrop(before, "p", 1)}
         {backdrop(shot, "n", m)}
