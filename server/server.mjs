@@ -319,6 +319,7 @@ app.get("/api/render/:id", (req, res) => {
 const LYR = path.join(CACHE, "lyrics");
 fs.mkdirSync(LYR, { recursive: true });
 const lyricJobs = new Map();
+const lyricEmpty = new Set(); // слова уже искали в этом запуске, и их правда нет
 const NEED = ["whisper", "vocal"];
 const pct = (p) => `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
 
@@ -331,8 +332,12 @@ app.post("/api/lyrics", (req, res) => {
     return res.status(400).json({ status: "error", error: "Нет такого трека" });
   const key = text ? createHash("sha1").update(text).digest("hex").slice(0, 10) : "auto";
   const json = path.join(LYR, `${name}.${key}.app1.json`);
-  if (fs.existsSync(json)) return res.json({ status: "ready", ...JSON.parse(fs.readFileSync(json, "utf8")) });
   const id = `${name}.${key}`;
+  // «0 слов» навсегда не запоминаем: за один запуск программы пробуем ещё раз
+  if (fs.existsSync(json)) {
+    const saved = JSON.parse(fs.readFileSync(json, "utf8"));
+    if (saved.words?.length || lyricEmpty.has(id)) return res.json({ status: "ready", ...saved });
+  }
   const job = lyricJobs.get(id);
   if (job?.status === "error") lyricJobs.delete(id); // ошибку показываем один раз, следующий запрос пробует заново
   if (job) {
@@ -376,6 +381,7 @@ app.post("/api/lyrics", (req, res) => {
     });
     fs.writeFileSync(json + ".tmp", JSON.stringify(r));
     fs.renameSync(json + ".tmp", json);
+    lyricEmpty.add(id);
     lyricJobs.delete(id);
   }).catch((e) => {
     console.error(e);

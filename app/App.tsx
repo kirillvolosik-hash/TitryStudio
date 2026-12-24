@@ -145,6 +145,7 @@ type Tab = "track" | "clips" | "style" | "fx" | "plate" | "ai";
 
 // Текст вокала: строки из Whisper, у каждого слова время в секундах трека
 export type LyricsState = {
+  rough?: boolean; // голос не разобрали: свой текст расставлен примерно
   status: "idle" | "working" | "ready" | "error";
   words: { w: string; s: number; e: number; br?: boolean }[];
   language?: string;
@@ -888,7 +889,7 @@ export const App: React.FC = () => {
           await fetch("/api/lyrics", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: track.url, text: lyricsText }) })
         ).json();
         if (stop) return;
-        if (r.status === "ready") setLyrics({ status: "ready", words: r.words ?? [], language: r.language });
+        if (r.status === "ready") setLyrics({ status: "ready", words: r.words ?? [], language: r.language, rough: !!r.rough });
         else if (r.status === "error") setLyrics({ status: "error", words: [], error: r.error });
         else {
           if (r.text) setLyrics((l) => (l.hint === r.text ? l : { ...l, status: "working", hint: r.text }));
@@ -3015,7 +3016,13 @@ export const App: React.FC = () => {
                       : lyrics.status === "error"
                         ? `Не получилось: ${lyrics.error ?? ""}`
                         : lyrics.status === "ready"
-                          ? `Слов в треке: ${lyrics.words.length}`
+                          ? !lyrics.words.length
+                            ? s.lyricsText.trim()
+                              ? "Голоса в треке не слышу, поэтому слова ставить некуда."
+                              : "Слова не разобрал. Вставь текст песни в поле выше — поставлю его на голос."
+                            : lyrics.rough
+                              ? `Голос разобрать не получилось, поэтому расставил твой текст примерно, с первой строки (слов: ${lyrics.words.length}). Если отрывок не с начала песни — оставь в поле только его слова.`
+                              : `Слов в треке: ${lyrics.words.length}`
                           : ""}
                   </div>
                   {!s.lyricsText.trim() && !TITRY_APP && (

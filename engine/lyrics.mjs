@@ -288,6 +288,28 @@ export const align = (text, heard) => {
   return out;
 };
 
+/** Последний запас: голос есть, а слов никто не разобрал. Свой текст не выбрасываем — ставим с первой
+ * строки на куски, где поют, примерно по 0,38 с на слово. Время потом можно поправить руками. */
+export const spread = (text, env, total) => {
+  const lines = text.split(/\r?\n/).map((l) => l.split(/\s+/).filter((w) => norm(w))).filter((l) => l.length);
+  const out = [];
+  let prev = 0;
+  const clips = phrases(env, total);
+  for (const [a, b] of clips.length ? clips : [[0, total]]) {
+    let t = Math.max(a + 0.25, prev);
+    while (lines.length && b - t > 0.6) {
+      const step = Math.min(0.38, (b - t) / lines[0].length);
+      if (step < 0.16 && out.length) break; // строка сюда не влезает — пойдёт в следующий кусок
+      lines.shift().forEach((w, i) => {
+        out.push({ w, s: r3(t), e: r3(t + step * 0.9), br: i === 0 });
+        t += step;
+      });
+    }
+    prev = t;
+  }
+  return out;
+};
+
 /** Слова идут по порядку: Whisper иногда ставит слово чуть раньше предыдущего. */
 export const inOrder = (words) => {
   const out = words.map((w) => ({ ...w }));
@@ -336,14 +358,13 @@ export const recognize = async (o) => {
   // 2) слова: сырой ответ модели храним рядом — фильтр можно улучшать без повторного распознавания
   const key = text ? createHash("sha1").update(text).digest("hex").slice(0, 10) : "auto";
   const rawPath = `${base}.${key}.${path.basename(whisperModel).replace(/\W+/g, "_")}.raw.json`;
-  let raw;
-  if (fs.existsSync(rawPath)) raw = JSON.parse(fs.readFileSync(rawPath, "utf8"));
-  else {
+  // слушаем с подсказкой (свой текст песни) или без неё
+  const listen = async (prompt) => {
+    let raw;
     onStage?.("words", 0);
     const clips = phrases(env, audio.length / SR);
     const dir = fs.mkdtempSync(path.join(cacheDir, "clips-"));
     try {
-      const prompt = text ? text.split(/\s+/).join(" ") : null;
       const cut = (a, b) => audio.subarray(Math.floor(a * SR), Math.ceil(b * SR));
       // Куски склеиваем в окна до ~28 с (через 0,3 с тишины): Whisper всё равно слушает окно
       // в 30 с, и на каждый кусок отдельно уходило бы в разы больше времени.
@@ -427,14 +448,29 @@ export const recognize = async (o) => {
       onStage?.("words", 1);
       const lines = byClip.flat().filter((l) => l.length).map((words) => ({ words }));
       raw = { language, lines };
-      fs.writeFileSync(rawPath, JSON.stringify(raw));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+    return raw;
+  };
+  const place = (raw) => {
+    const lines = clean(raw.lines);
+    for (const ln of lines) ln.words[0] = { ...ln.words[0], br: true };
+    const heard = dropIslands(byVoice(lines.flatMap((ln) => ln.words), env));
+    return inOrder(text ? align(text, heard) : heard);
+  };
+  let raw = fs.existsSync(rawPath) ? JSON.parse(fs.readFileSync(rawPath, "utf8")) : null;
+  if (!raw?.lines.length) {
+    raw = await listen(text ? text.split(/\s+/).join(" ") : null);
+    if (raw.lines.length) fs.writeFileSync(rawPath, JSON.stringify(raw)); // пустой ответ не запоминаем
   }
-  const lines = clean(raw.lines);
-  for (const ln of lines) ln.words[0] = { ...ln.words[0], br: true };
-  const heard = dropIslands(byVoice(lines.flatMap((ln) => ln.words), env));
-  const words = inOrder(text ? align(text, heard) : heard);
+  let words = place(raw);
+  if (text && !words.length) {
+    // ни одного слова: длинная подсказка сбивает Whisper — слушаем ещё раз без неё
+    const again = await listen(null);
+    words = place(again);
+    if (words.length) raw = again;
+  }
+  if (text && !words.length && env.some((x) => x > 0.05)) return { language: raw.language, words: inOrder(spread(text, env, audio.length / SR)), rough: true };
   return { language: raw.language, words };
 };
