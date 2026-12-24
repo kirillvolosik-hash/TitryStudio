@@ -8,7 +8,7 @@ import {
   FPS,
   Look,
 } from "../remotion/BeatVideo";
-import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_GAMMAS, SIL_SWAPS, SIL_OUTROS, OUTRO_LEN, toLines } from "../remotion/Lyrics";
+import { DEFAULT_KW, Keyword, LYRIC_ANIMS, LYRIC_FONTS, LYRIC_MOVES, SIL_GAMMAS, DROP_GAMMAS, SIL_SWAPS, SIL_OUTROS, OUTRO_LEN, toLines } from "../remotion/Lyrics";
 import { Analysis, Drop, SPEC_BANDS, analyzeTrack, findDrops, suggestStart } from "./beats";
 import { Clip, alternativeMoment, beatSnap, buildSegments, goodMoments, snapMoment } from "./plan";
 import { AiStatus, Assistant, ChatMsg } from "./Assistant";
@@ -1049,7 +1049,7 @@ export const App: React.FC = () => {
   // «Силуэт: проход»: тень проходит один раз и уходит из кадра на дропе. Дроп — внутри куска:
   // лучший (или самый сильный), точно в удар; нет дропа — где трек врывается сильнее всего.
   // Поправленный руками момент помним для каждого трека (секунды трека)
-  const passMode = lyricsMode && s.lyricsSub === "silhouette-pass";
+  const passMode = lyricsMode && (s.lyricsSub === "silhouette-pass" || (s.lyricsSub === "silhouette" && DROP_GAMMAS.includes(s.lyricsGamma)));
   const [passByTrack, setPassByTrack] = useState<Record<string, number>>(() => load("passByTrack", {}));
   useEffect(() => save("passByTrack", passByTrack), [passByTrack]);
   const passOwn = track ? passByTrack[track.name] : undefined;
@@ -1087,6 +1087,13 @@ export const App: React.FC = () => {
     if (d) return burstIn(analysis, Math.max(start + 0.5, d.start - near), d.start + near) ?? d.start;
     return burstIn(analysis, start + length * 0.3, start + length * 0.9) ?? start + length * 0.6;
   }, [passMode, analysis, passManual, passOwn, drops, start, length]);
+  const [showDrop, setShowDrop] = useState(0);
+  useEffect(() => {
+    if (!showDrop || passDrop === undefined) return;
+    playerRef.current?.seekTo(Math.max(0, Math.round((passDrop - start - 1.5) * FPS)));
+    playerRef.current?.play();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDrop]);
   const setPass = (at: number | null) => {
     if (!track) return;
     setPassByTrack((m) => {
@@ -2619,7 +2626,9 @@ export const App: React.FC = () => {
                             aria-pressed={s.lyricsGamma === x.key}
                             onClick={() => {
                               set("lyricsGamma", x.key);
-                              if (!playerRef.current?.isPlaying()) previewLine();
+                              // меняется на дропе — показываем дроп (кадром позже: ролик уже с новым цветом)
+                              if (DROP_GAMMAS.includes(x.key)) setShowDrop((n) => n + 1);
+                              else if (!playerRef.current?.isPlaying()) previewLine();
                             }}
                           >
                             <b>{x.label}</b>
